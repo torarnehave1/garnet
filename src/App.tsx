@@ -1026,6 +1026,11 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
             })
             setMenu(null)
           }}
+          folds={engine?.timelineFolds(menu.g.id) ?? null}
+          onFoldAll={(fold) => {
+            engine?.foldAll(menu.g.id, fold)
+            setMenu(null)
+          }}
           onDelete={() => askDelete(menu.g)}
           onMove={isSuperadmin(user) && worlds.some((w) => w !== menu.g.world) ? () => askMove(menu.g) : undefined}
           onShare={menu.g.world && !menu.g.sharedVia && worlds.some((w) => w !== menu.g.world) ? () => askShare(menu.g) : undefined}

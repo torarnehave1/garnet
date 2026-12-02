@@ -14,6 +14,8 @@ export function ContextMenu({
   onAlone,
   cards,
   onCards,
+  folds,
+  onFoldAll,
   onDelete,
   onMove,
   onShare,
@@ -30,6 +32,8 @@ export function ContextMenu({
   onAlone: () => void
   cards: boolean // this graph's nodes are shown as cards (lib/cards.ts)
   onCards: () => void
+  folds: { months: number; folded: number } | null // a project timeline's months (lib/projectTimeline.ts)
+  onFoldAll: (fold: boolean) => void
   onDelete: () => void
   onMove?: () => void // only when the person may move graphs and there is a World to move to
   onShare?: () => void // only for a graph stored in a World, not one reached through a share
@@ -60,6 +64,16 @@ export function ContextMenu({
       <button type="button" className="ctxitem" role="menuitem" onClick={onCards}>
         {cards ? 'Show nodes as a network' : 'Show nodes as cards'}
       </button>
+      {folds && folds.folded < folds.months && (
+        <button type="button" className="ctxitem" role="menuitem" onClick={() => onFoldAll(true)}>
+          Collapse all months
+        </button>
+      )}
+      {folds && folds.folded > 0 && (
+        <button type="button" className="ctxitem" role="menuitem" onClick={() => onFoldAll(false)}>
+          Expand all months
+        </button>
+      )}
       <button type="button" className="ctxitem" role="menuitem" onClick={onRename}>
         Rename graph…
       </button>

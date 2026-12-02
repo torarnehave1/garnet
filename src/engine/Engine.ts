@@ -9,7 +9,7 @@ import { beat, PULSE_PLAIN, pulseColor, ripples, rippleSpan, utcMs, versionText,
 import { colorOf, hash, LOOSE, when } from '../lib/rows'
 import { typeIcon } from '../lib/typeIcons'
 import type { KgEdge, KgGraph, KgNode, Row } from '../lib/types'
-import { layoutTimeline, milestoneIcon, PT_TYPE, sectionOf, type PtKind, type PtLayout, type PtSection } from '../lib/projectTimeline'
+import { foldTimeline, layoutTimeline, milestoneIcon, PT_TYPE, readFolds, sectionOf, timelineMonths, writeFolds, type PtKind, type PtLayout, type PtSection } from '../lib/projectTimeline'
 import { layoutCards } from '../lib/cards'
 import { layoutMilestonePlan, MP_BOX_H, MP_LANES, MP_ROW, MP_TYPES, type MpPlan } from '../lib/milestonePlan'
 import { SEED } from './seed'
@@ -50,7 +50,9 @@ export interface GraphItem extends Base {
   // A project timeline (2026-11-22): drawn as a Mermaid timeline on top of the history-line room.
   // Its dated nodes carry hist too (year = column, lane = row), so the room, the forces and the
   // framing of a history line serve it; only the placing and the drawing are its own.
-  pt?: { cols: string[]; sections: PtSection[]; rows: number; bottom?: number; mp?: MpPlan }
+  pt?: { cols: string[]; sections: PtSection[]; rows: number; bottom?: number; mp?: MpPlan; full?: PtLayout; months?: (string | null)[]; folded?: boolean[] }
+  // full: a project timeline's layout before folding; months, folded: each column's month and
+  // whether it is folded (lib/projectTimeline.ts, foldTimeline).
   // A milestone plan (2026-11-26) uses the same room with mp set: its three lanes P, S, O are the
   // columns and its rows the logical order; placeMilestonePlan and drawMilestonePlan are its own.
   // A course (a graph with a kurs-steg node) that has a card image: drawn as a square with that image.
@@ -79,7 +81,8 @@ export interface NodeItem extends Base {
   flow: { row: number; num: number } | null
   hist: { year: number; lane: number } | null
   // A node of a project timeline: what it is there, its milestone icon, and the right edge of its note.
-  pt: { kind: PtKind | 'mp'; icon?: string; right: number; left?: number; top?: number; w?: number; h?: number; lines?: string[] } | null
+  // hidden: in a folded month; its order is then Infinity, so nothing draws or picks it.
+  pt: { kind: PtKind | 'mp'; icon?: string; right: number; left?: number; top?: number; w?: number; h?: number; lines?: string[]; hidden?: boolean } | null
   status: StatusKind
   upd: number // when the node's content last changed (ms), 0 when the server gave no time
 }
@@ -705,7 +708,37 @@ export class Engine {
   // A project timeline: the graph's sections, milestones and dated events in Mermaid timeline
   // order (lib/projectTimeline.ts). nodes: the graph read whole, as its dates are in metadata.
   setProjectTimeline(graphId: string, nodes: KgNode[]) {
-    this.setTimelineLayout(graphId, layoutTimeline(nodes))
+    const full = layoutTimeline(nodes)
+    if (!full) return
+    this.setTimelineLayout(graphId, foldTimeline(full, readFolds(graphId)), full)
+  }
+  /** A project timeline's months and how many of them are folded; null for any other graph. */
+  timelineFolds(graphId: string): { months: number; folded: number } | null {
+    const full = this.graphs.find((x) => x.id === graphId)?.pt?.full
+    if (!full) return null
+    const months = timelineMonths(full)
+    const folded = readFolds(graphId)
+    return { months: months.length, folded: months.filter((m) => folded.has(m)).length }
+  }
+  /** Fold every month of a project timeline, or open them all. */
+  foldAll(graphId: string, fold: boolean) {
+    const full = this.graphs.find((x) => x.id === graphId)?.pt?.full
+    if (full) this.setFolds(graphId, full, new Set(fold ? timelineMonths(full) : []))
+  }
+  // Fold a month that is open, open one that is folded.
+  private toggleMonth(g: GraphItem, month: string) {
+    const full = g.pt?.full
+    if (!full) return
+    const f = readFolds(g.id)
+    if (f.has(month)) f.delete(month)
+    else f.add(month)
+    this.setFolds(g.id, full, f)
+  }
+  private setFolds(graphId: string, full: PtLayout, months: Set<string>) {
+    writeFolds(graphId, months)
+    this.setTimelineLayout(graphId, foldTimeline(full, months), full)
+    if (this.selected?.kind === 'n' && this.selected.pt?.hidden) this.select(null, true)
+    this.draw()
   }
   // Card view (lib/cards.ts): the graph's dated nodes as cards in columns by month, drawn with the
   // project timeline's machinery. nodes: the graph read whole, as the dates are in metadata.
@@ -736,17 +769,18 @@ export class Engine {
     ;(sim.force('contain') as ReturnType<typeof forceLink<Item, Link>> | undefined)?.links(this.containLinks)
     sim.alpha(Math.max(sim.alpha(), 0.1)).restart()
   }
-  private setTimelineLayout(graphId: string, lay: PtLayout | null) {
+  private setTimelineLayout(graphId: string, lay: PtLayout | null, full?: PtLayout) {
     const g = this.graphs.find((x) => x.id === graphId)
     if (!g || !lay) return
     const mine = this.inner.filter((o) => o.parent.id === graphId && lay.items[o.nid])
     if (!mine.length) return
-    g.pt = { cols: lay.cols, sections: lay.sections, rows: lay.rows }
+    g.pt = { cols: lay.cols, sections: lay.sections, rows: lay.rows, full, months: lay.months, folded: lay.folded }
     g.hist = { y0: 0, y1: Math.max(1, lay.cols.length - 1), lanes: new Array(Math.ceil(lay.rows * PT_ROW)).fill('') }
     for (const o of mine) {
       const it = lay.items[o.nid]
       o.hist = { year: it.col, lane: it.row }
-      o.pt = { kind: it.kind, icon: it.icon, right: 0 }
+      o.pt = { kind: it.kind, icon: it.icon, right: 0, hidden: it.hidden }
+      o.order = it.hidden ? Infinity : g.order
       o.color = it.color ?? sectionOf(lay, it.col)?.color ?? g.color
     }
     for (let i = this.containLinks.length - 1; i >= 0; i--) if ((this.containLinks[i].source as NodeItem).hist) this.containLinks.splice(i, 1)
@@ -1074,6 +1108,27 @@ export class Engine {
     }
     return best
   }
+  // The date box of a project timeline under the pointer: its graph and its month (YYYY-MM).
+  private ptDateAt(clientX: number, clientY: number): { g: GraphItem; month: string } | null {
+    const p = this.toMap(clientX, clientY)
+    const kk = Math.floor(this.k)
+    for (const g of this.graphs) {
+      const pt = g.pt
+      const h = g.hist
+      if (!this.detailOn || !pt?.months || !h || pt.mp || g.order >= kk || !this.isNear(g)) continue
+      const { w, gap, off } = this.histBox(h.lanes, g)
+      const colW = w / pt.cols.length
+      const x0 = g.x + g.r + off
+      const top = g.y - ((h.lanes.length - 1) / 2) * gap
+      const by = top + PT_DATE * gap - gap * 0.38
+      if (p.y < by || p.y > by + gap * 0.76 || p.x < x0 || p.x > x0 + w) continue
+      const c = Math.floor((p.x - x0) / colW)
+      const bx = x0 + (c + 0.5 - PT_NOTE / 2) * colW
+      const m = pt.months[c]
+      if (m && p.x >= bx && p.x <= bx + PT_NOTE * colW) return { g, month: m }
+    }
+    return null
+  }
   private graphOf(d: Item | null): GraphItem | null {
     return d ? (d.kind === 'g' ? d : d.kind === 'n' ? d.parent : null) : null
   }
@@ -1102,6 +1157,14 @@ export class Engine {
           if (p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) continue
           const g = this.graphs.find((x) => x.id === id)
           if (g) this.setHistView(g, undefined)
+          return
+        }
+      }
+      // A project timeline's date box: its month folds, or a folded month opens.
+      {
+        const at = this.ptDateAt(e.clientX, e.clientY)
+        if (at) {
+          this.toggleMonth(at.g, at.month)
           return
         }
       }
@@ -1162,7 +1225,7 @@ export class Engine {
     on('pointerleave', stop)
     on('mousemove', (e) => {
       const p = this.pick(e.clientX, e.clientY)
-      cv.style.cursor = p ? 'pointer' : ''
+      cv.style.cursor = p || this.ptDateAt(e.clientX, e.clientY) ? 'pointer' : ''
       this.hoverHist = p && p.kind === 'n' && p.hist ? p : null
     })
     on('mouseleave', () => {
@@ -1283,7 +1346,7 @@ export class Engine {
       }
       ctx.strokeStyle = '#e8eef7'
       for (const l of this.innerLinks) {
-        if (l.source.order >= kk) continue
+        if (l.source.order >= kk || l.target.order >= kk) continue
         // On a history line the "grew into" lines stay faint so they do not cut through the names.
         const hl = l.source.hist && l.target.hist
         // A project timeline's section stands in its band: an edge to it would cut across the band.
@@ -1858,6 +1921,13 @@ export class Engine {
         const top = d.parent.y - ((h.lanes.length - 1) / 2) * gap
         const left = x0 + (d.hist.year + 0.5 - PT_NOTE / 2) * colW
         d.pt.right = left + PT_NOTE * colW
+        if (d.pt.hidden) {
+          // In a folded month: kept at its month's date box, out of sight.
+          d.r = 0.1
+          d.x = d.fx = x0 + (d.hist.year + 0.5) * colW
+          d.y = d.fy = top + PT_DATE * gap
+          continue
+        }
         if (d.pt.kind === 'section') {
           d.r = gap * 0.16
           d.x = d.fx = x0 + d.hist.year * colW + gap * 0.4
@@ -1883,7 +1953,7 @@ export class Engine {
     const { ctx } = this
     const cols = new Map<string, NodeItem[]>()
     for (const d of this.inner) {
-      if (!d.pt || !d.hist || d.pt.kind === 'section' || !d.parent.pt || d.parent.pt.mp) continue
+      if (!d.pt || !d.hist || d.pt.kind === 'section' || d.pt.hidden || !d.parent.pt || d.parent.pt.mp) continue
       const key = d.parent.id + '|' + d.hist.year
       const l = cols.get(key)
       if (l) l.push(d)

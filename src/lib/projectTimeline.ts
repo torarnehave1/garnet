@@ -12,6 +12,11 @@
 //
 // An event and a milestone belong to a section by their date; no edges are needed. Dates stand in
 // columns of equal width, as Mermaid draws them, not on a linear time scale.
+//
+// Folding (Tor Arne, 2026-12-02): a long timeline can fold month by month. A folded month is one
+// column whose date box reads "Sep 2026 · 12" (the notes it holds), and its notes are hidden.
+// Click a date box to fold its month, click a folded month to open it; the graph's menu folds or
+// opens them all. The folded months are kept per person in this browser, not in the graph.
 
 import {
   Award,
@@ -114,12 +119,23 @@ export interface PtSection {
   c0: number // first column it covers
   c1: number // last column it covers
 }
+export interface PtItem {
+  col: number
+  row: number
+  kind: PtKind
+  icon?: string
+  color?: string
+  hidden?: boolean // in a folded month: not drawn
+}
 export interface PtLayout {
   cols: string[] // the label of each column (one per date), left to right
   sections: PtSection[]
   rows: number // how many notes the tallest column holds
   // Each placed node: its column and row (a section's row is -2, above the date boxes).
-  items: Record<string, { col: number; row: number; kind: PtKind; icon?: string; color?: string }>
+  items: Record<string, PtItem>
+  days?: (string | null)[] // a project timeline's date per column (YYYY-MM-DD), null for "Not dated"
+  months?: (string | null)[] // after foldTimeline: each column's month (YYYY-MM), null for "Not dated"
+  folded?: boolean[] // after foldTimeline: the column is a folded month
 }
 
 /** The layout of a project timeline from its graph's nodes; null when it has fewer than one date. */
@@ -164,12 +180,87 @@ export function layoutTimeline(nodes: KgNode[]): PtLayout | null {
     items[s.n.id] = { col: sec.c0, row: -2, kind: 'section', color: sec.color }
   }
   const cols = days.map((d) => dateLabel(d, withYear))
+  const colDays: (string | null)[] = [...days]
   if (undated.length) {
+    colDays.push(null)
     const c = cols.push('Not dated') - 1
     undated.forEach((n, i) => (items[n.id] = { col: c, row: i, kind: 'milestone', icon: str(n.metadata?.icon), color: str(n.metadata?.color) }))
     fill.push(undated.length)
   }
-  return { cols, sections, rows: Math.max(1, ...fill), items }
+  return { cols, sections, rows: Math.max(1, ...fill), items, days: colDays }
+}
+
+/** A timeline's layout with the given months (YYYY-MM) folded: each folded month one column, its
+ *  notes hidden. A layout without days (card view) is returned as it is. */
+export function foldTimeline(lay: PtLayout, folded: Set<string>): PtLayout {
+  const days = lay.days
+  if (!days) return lay
+  const map: number[] = []
+  const cols: string[] = []
+  const months: (string | null)[] = []
+  const fl: boolean[] = []
+  days.forEach((d, i) => {
+    const m = d ? d.slice(0, 7) : null
+    const f = !!m && folded.has(m)
+    if (f && fl.length && fl[fl.length - 1] && months[months.length - 1] === m) {
+      map[i] = cols.length - 1
+      return
+    }
+    map[i] = cols.push(f ? '' : lay.cols[i]) - 1
+    months.push(m)
+    fl.push(f)
+  })
+  const items: PtLayout['items'] = {}
+  const count = new Array(cols.length).fill(0)
+  const rows = new Array(cols.length).fill(0)
+  for (const [id, it] of Object.entries(lay.items)) {
+    const c = map[it.col]
+    if (it.kind === 'section') items[id] = { ...it, col: c }
+    else if (fl[c]) {
+      count[c]++
+      items[id] = { ...it, col: c, row: 0, hidden: true }
+    } else {
+      items[id] = { ...it, col: c }
+      rows[c] = Math.max(rows[c], it.row + 1)
+    }
+  }
+  fl.forEach((f, c) => {
+    if (!f) return
+    const [y, m] = months[c]!.split('-').map(Number)
+    cols[c] = `${MONTHS[m - 1]} ${y} · ${count[c]}`
+  })
+  const sections = lay.sections.map((s) => ({ ...s, c0: map[s.c0], c1: map[s.c1] }))
+  return { cols, sections, rows: Math.max(1, ...rows), items, days, months, folded: fl }
+}
+
+/** The months (YYYY-MM) a timeline's dates fall in, oldest first. */
+export function timelineMonths(lay: PtLayout): string[] {
+  return [...new Set((lay.days ?? []).filter((d): d is string => !!d).map((d) => d.slice(0, 7)))]
+}
+
+const FOLD_KEY = 'garnet_pt_folds'
+function readAllFolds(): Record<string, string[]> {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+/** The months this person has folded in a timeline. */
+export function readFolds(graphId: string): Set<string> {
+  const v = readAllFolds()[graphId]
+  return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+}
+export function writeFolds(graphId: string, months: Set<string>) {
+  const all = readAllFolds()
+  if (months.size) all[graphId] = [...months]
+  else delete all[graphId]
+  try {
+    localStorage.setItem(FOLD_KEY, JSON.stringify(all))
+  } catch {
+    /* storage may be off; the folds then last for this visit */
+  }
 }
 
 /** The section a column belongs to, if any. */
