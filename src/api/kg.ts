@@ -266,3 +266,25 @@ export async function writeMetaArea(user: User, id: string, metaArea: string): P
   nodeCache.clear()
   return a.metaArea ?? metaArea
 }
+
+export interface CreatedGraph {
+  graphId: string
+  viewerUrl: string
+  editorUrl: string
+}
+
+export async function createGraph(
+  user: User,
+  input: {
+    title: string
+    description?: string
+    metaArea: string
+    world?: string
+    nodes: { id?: string; label: string; type?: string; info?: string; color?: string; metadata?: Record<string, unknown>; visible?: boolean }[]
+    edges?: { id?: string; source: string; target: string; label?: string }[]
+  }
+): Promise<CreatedGraph> {
+  const a = await mcpCall<CreatedGraph>(user, 'create_graph', input)
+  clearCaches()
+  return a
+}

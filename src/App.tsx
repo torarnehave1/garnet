@@ -6,12 +6,14 @@ import type { McpError } from './api/mcp'
 import { Brand } from './components/Brand'
 import { BulkTag } from './components/BulkTag'
 import { Card } from './components/Card'
+import { ExportStories } from './components/ExportStories'
 import { ChatPanel } from './components/ChatPanel'
 import { ContextMenu } from './components/ContextMenu'
 import { Dialog, type DialogSpec } from './components/Dialog'
 import { Notice } from './components/Notice'
 import { Dock } from './components/Dock'
 import { readHidden, saveHidden } from './lib/dockHidden'
+import { buildShareUrl, compactFilters, readPresets, readViewFromUrl, writePresets, type SavedPreset } from './lib/viewLink'
 import { Login } from './components/Login'
 import { applyRules, nodeView, readRules, RULES_GRAPH_ID } from './lib/viewRules'
 import { PulseBar } from './components/PulseBar'
@@ -234,7 +236,9 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null)
   // Controls folded away: the dock and the info panels on the left.
   const [panelsHidden, setPanelsHidden] = useState(readHidden)
+  const urlView = useRef(readViewFromUrl())
   const [scope, setScope] = useState<Scope>(() => {
+    if (urlView.current?.scope) return urlView.current.scope
     try {
       return localStorage.getItem(SCOPE_KEY) === 'all' ? 'all' : 'mine'
     } catch {
@@ -242,8 +246,16 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     }
   })
   const saved = useRef<SavedView | null>(readView())
-  const focusWant = useRef<Focus | null>(saved.current?.focus || null)
-  const [filters, setFilters] = useState<Filters>(() => ({ ...DEFAULT_FILTERS, ...(saved.current?.f || {}) }))
+  const focusWant = useRef<Focus | null>(urlView.current ? urlView.current.focus : saved.current?.focus || null)
+  const focusLast = useRef<Focus | null>(focusWant.current)
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...DEFAULT_FILTERS,
+    ...(urlView.current ? urlView.current.f : saved.current?.f || {}),
+  }))
+  const [presets, setPresets] = useState<SavedPreset[]>(() => readPresets(user.email))
+  const [activePresetId, setActivePresetId] = useState('')
+  const [linkCopied, setLinkCopied] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [loaded, setLoaded] = useState(false)
   const keep = useRef(true) // The next render follows a new read of the graphs, not a filter changed by hand.
@@ -428,7 +440,10 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         if (!g.virtual) setMenu({ g, node, x, y })
       },
       onZoom: setZoomZ,
-      onFocus: (focus) => storeView({ f: effRef.current, focus }),
+      onFocus: (focus) => {
+        focusLast.current = focus
+        storeView({ f: effRef.current, focus })
+      },
       onUserMove: () => (focusWant.current = null),
     })
     setEngine(e)
@@ -722,8 +737,71 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     if (p.type && p.type !== '*' && p.type !== filters.type && p.only === undefined) next.only = true
     keep.current = false
     focusWant.current = null
+    setActivePresetId('')
     storeView({ f: next, focus: null })
     setFilters(next)
+  }
+  function onSavePreset() {
+    const suggested =
+      (eff.tags[0] ? eff.tags[0].replace(/^#/, '') : eff.world !== '*' ? eff.world : 'View') +
+      (eff.type !== '*' ? ` · ${eff.type}` : '')
+    setDialog({
+      title: 'Save current view',
+      text: 'Saves your active filters, scope, and zoom so you can return in one click.',
+      input: suggested,
+      ok: 'Save view',
+      run: async (name) => {
+        const clean = (name || '').trim()
+        if (!clean) throw new Error('Please enter a name for the view.')
+        const item: SavedPreset = {
+          id: crypto.randomUUID(),
+          name: clean,
+          scope,
+          f: compactFilters(eff),
+          focus: focusLast.current,
+        }
+        const next = [item, ...presets]
+        writePresets(user.email, next)
+        setPresets(next)
+        setActivePresetId(item.id)
+      },
+    })
+  }
+  function onSelectPreset(id: string) {
+    setActivePresetId(id)
+    if (!id) return
+    const p = presets.find((x) => x.id === id)
+    if (!p) return
+    const next: Filters = { ...DEFAULT_FILTERS, ...p.f }
+    keep.current = !!p.focus
+    focusWant.current = p.focus
+    focusLast.current = p.focus
+    storeView({ f: next, focus: p.focus })
+    if (p.scope !== scope) {
+      try {
+        localStorage.setItem(SCOPE_KEY, p.scope)
+      } catch {
+        /* storage blocked */
+      }
+      setScope(p.scope)
+    }
+    setFilters(next)
+  }
+  function onDeletePreset(id: string) {
+    const next = presets.filter((x) => x.id !== id)
+    writePresets(user.email, next)
+    setPresets(next)
+    if (activePresetId === id) setActivePresetId('')
+  }
+  async function onCopyLink() {
+    const url = buildShareUrl(scope, eff, focusLast.current)
+    try {
+      await navigator.clipboard.writeText(url)
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 2000)
+    } catch {
+      setNote('Shareable link', url)
+    }
   }
   const wr = useMemo(() => worldRows(rows, eff.world), [rows, eff.world])
   const scopedForTypes = useMemo(() => shownRows(rows, { ...eff, type: '*' }), [rows, eff])
@@ -1048,6 +1126,15 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         />
       )}
       {dialog && <Dialog spec={dialog} why={why} onClose={() => setDialog(null)} />}
+      {exportOpen && (
+        <ExportStories
+          user={user}
+          rows={shownFor(rows, eff).filter((r) => !r.virtual)}
+          filters={eff}
+          why={why}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
       {bulkOpen && (
         <BulkTag
           user={user}
@@ -1209,6 +1296,15 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           tagLabel={tagLabel}
           onTags={() => setTagOpen(true)}
           onBulkTag={() => setBulkOpen(true)}
+          presets={presets}
+          activePresetId={activePresetId}
+          onSelectPreset={onSelectPreset}
+          onSavePreset={onSavePreset}
+          onDeletePreset={onDeletePreset}
+          onCopyLink={onCopyLink}
+          linkCopied={linkCopied}
+          onExportStories={() => setExportOpen(true)}
+          storyCount={typeCount}
           onPlay={() => {
             if (!engine) return
             if (engine.playing) engine.pause()

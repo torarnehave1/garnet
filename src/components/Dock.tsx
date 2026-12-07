@@ -44,6 +44,15 @@ export interface DockProps {
   tagLabel: string
   onTags: () => void
   onBulkTag: () => void
+  presets: { id: string; name: string }[]
+  activePresetId: string
+  onSelectPreset: (id: string) => void
+  onSavePreset: () => void
+  onDeletePreset: (id: string) => void
+  onCopyLink: () => void
+  linkCopied: boolean
+  onExportStories: () => void
+  storyCount: number | null
   onPlay: () => void
   onSlide: (k: number) => void
   onRefresh: () => void
@@ -170,6 +179,33 @@ export function Dock(p: DockProps) {
         )}
         <button className="ghost" type="button" disabled={!snap.N || snap.skeleton} title="Add a meta area to, or take one off, every graph shown" onClick={p.onBulkTag}>
           Meta area on {snap.N} shown…
+        </button>{' '}
+        <button className="ghost" type="button" disabled={!snap.N || snap.skeleton} title="Collect and export suksesshistorie nodes from the shown graphs" onClick={p.onExportStories}>
+          {p.storyCount !== null && f.type === 'suksesshistorie' ? `Export stories (${p.storyCount})…` : 'Export stories…'}
+        </button>{' '}
+        <label htmlFor="savedView">
+          Views{' '}
+          <select id="savedView" value={p.activePresetId} onChange={(e) => p.onSelectPreset(e.target.value)}>
+            <option value="">{p.presets.length ? 'Choose saved…' : 'No saved views'}</option>
+            {p.presets.map((pr) => (
+              <option key={pr.id} value={pr.id}>
+                {pr.name}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        {p.activePresetId && (
+          <>
+            <button className="ghost" type="button" title="Delete this saved view" onClick={() => p.onDeletePreset(p.activePresetId)}>
+              ×
+            </button>{' '}
+          </>
+        )}
+        <button className="ghost" type="button" title="Save current filters, scope, and zoom as a reusable view" onClick={p.onSavePreset}>
+          Save view…
+        </button>{' '}
+        <button className="ghost" type="button" title="Copy a shareable link with your current filters and zoom" onClick={p.onCopyLink}>
+          {p.linkCopied ? 'Copied link!' : 'Copy link'}
         </button>{' '}
         <button className="ghost" type="button" disabled={p.refreshing} onClick={p.onRefresh}>
           {p.refreshing ? 'Refreshing…' : 'Refresh from VEGR.AI'}
