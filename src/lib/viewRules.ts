@@ -19,6 +19,7 @@ const RESERVE: Record<string, NodeView> = {
   'album-video': 'right',
   audio: 'right',
   'kurs-steg': 'right',
+  suksesshistorie: 'right',
 }
 let rules: Record<string, NodeView> = RESERVE
 
