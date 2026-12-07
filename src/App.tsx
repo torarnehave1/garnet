@@ -254,6 +254,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [note, setNoteRaw] = useState<{ head: string; body?: string; problem?: boolean } | null>(null)
   const setNote = (head: string, body?: string, problem = false) => setNoteRaw(head ? { head, body, problem } : null)
   const [nodeNote, setNodeNote] = useState('')
+  const [typeCount, setTypeCount] = useState<number | null>(null)
   const [snap, setSnap] = useState<Snapshot>(EMPTY)
   const [selected, setSelected] = useState<Item | null>(null)
   // Two members of a Virtual World selected together (Shift-click the second), and their tie.
@@ -521,6 +522,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     const mine = ++renderToken.current
     const ty = f.type === '*' ? '' : f.type
     setNodeNote('')
+    setTypeCount(null)
     const shown = shownFor(rows, f)
     engine.build(shown, null, f.type, f.only, !loaded)
     const wantNodes = !!(shown.length && (f.tags.length || ty || f.graph))
@@ -552,6 +554,13 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       .then((parts) => {
         if (mine !== renderToken.current) return
         const detail = Object.assign({}, ...parts)
+        let typeHits = 0
+        if (ty) {
+          for (const g of Object.values(detail as Record<string, { nodes: KgNode[] }>)) {
+            for (const n of g.nodes) if (n.type === ty) typeHits++
+          }
+        }
+        setTypeCount(ty ? typeHits : null)
         setNodeNote('')
         engine.build(shown, detail, f.type, f.only, !loaded)
         placeRestore(engine, restoreWant, shown, true)
@@ -717,10 +726,11 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     setFilters(next)
   }
   const wr = useMemo(() => worldRows(rows, eff.world), [rows, eff.world])
-  const types = useMemo(() => typeList(wr, eff.find), [wr, eff.find])
+  const scopedForTypes = useMemo(() => shownRows(rows, { ...eff, type: '*' }), [rows, eff])
+  const types = useMemo(() => typeList(scopedForTypes, eff.find), [scopedForTypes, eff.find])
   // Typing narrows the list. When exactly one type is left, it is chosen.
   function onFind(text: string) {
-    const names = typeList(wr, text).names
+    const names = typeList(scopedForTypes, text).names
     if (names.length === 1 && text.trim() && eff.type !== names[0]) changeFilters({ find: text, type: names[0] })
     else {
       const next = { ...filters, find: text }
@@ -735,9 +745,9 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       value: '*',
       label: types.all.length ? (q ? `Any (${types.names.length} of ${types.all.length} types match)` : 'Any') : 'Any (not loaded)',
     }
-    // The chosen type stays in the list even when the text no longer matches it.
-    const shown = q && eff.type !== '*' && count.has(eff.type) && !types.names.includes(eff.type) ? [eff.type, ...types.names] : types.names
-    return [first, ...shown.map((t) => ({ value: t, label: `${t} (${count.get(t)})` }))]
+    // The chosen type stays in the list even when the text or other filters narrow it out.
+    const shown = eff.type !== '*' && !types.names.includes(eff.type) ? [eff.type, ...types.names] : types.names
+    return [first, ...shown.map((t) => ({ value: t, label: `${t} (${count.get(t) ?? 0})` }))]
   }, [types, eff.find, eff.type])
   const tags = useMemo(() => tagCounts(wr), [wr])
   const tagLabel = !eff.tags.length ? 'All' : eff.tags.length === 1 ? eff.tags[0] : eff.tags.length + ' chosen'
@@ -934,6 +944,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     stat =
       (snap.dated && snap.cur?.t ? monthOf(snap.cur.t) + ' · ' : '') +
       `${snap.kk} of ${snap.N} graphs · ${snap.nodesShown.toLocaleString()} of ${snap.nodesTotal.toLocaleString()} nodes · ${snap.hubsShown} meta areas` +
+      (eff.type !== '*' && typeCount !== null ? ` · ${typeCount.toLocaleString()} ${eff.type}` : '') +
       (nodeNote ? ' · ' + nodeNote : freshness ? ' · ' + freshness : '')
 
   // The history line's lane names stay right of the info panels, or at the edge when folded away.
