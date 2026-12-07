@@ -180,7 +180,13 @@ export function Dock(p: DockProps) {
         <button className="ghost" type="button" disabled={!snap.N || snap.skeleton} title="Add a meta area to, or take one off, every graph shown" onClick={p.onBulkTag}>
           Meta area on {snap.N} shown…
         </button>{' '}
-        <button className="ghost" type="button" disabled={!snap.N || snap.skeleton} title="Collect and export suksesshistorie nodes from the shown graphs" onClick={p.onExportStories}>
+        <button
+          className="ghost"
+          type="button"
+          disabled={!snap.N || snap.skeleton || f.type !== 'suksesshistorie' || !p.storyCount}
+          title={f.type === 'suksesshistorie' ? 'Collect and export suksesshistorie nodes from the shown graphs' : 'Select node type suksesshistorie to export stories'}
+          onClick={p.onExportStories}
+        >
           {p.storyCount !== null && f.type === 'suksesshistorie' ? `Export stories (${p.storyCount})…` : 'Export stories…'}
         </button>{' '}
         <label htmlFor="savedView">
