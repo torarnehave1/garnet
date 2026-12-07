@@ -764,6 +764,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         writePresets(user.email, next)
         setPresets(next)
         setActivePresetId(item.id)
+        setDialog(null)
       },
     })
   }
