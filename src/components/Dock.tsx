@@ -42,6 +42,8 @@ export interface DockProps {
   sinceOptions: Option[]
   typeOptions: Option[]
   tagLabel: string
+  hasFilters: boolean
+  onResetFilters: () => void
   onTags: () => void
   onBulkTag: () => void
   presets: { id: string; name: string }[]
@@ -212,6 +214,9 @@ export function Dock(p: DockProps) {
         </button>{' '}
         <button className="ghost" type="button" title="Copy a shareable link with your current filters and zoom" onClick={p.onCopyLink}>
           {p.linkCopied ? 'Copied link!' : 'Copy link'}
+        </button>{' '}
+        <button className="ghost" type="button" disabled={!p.hasFilters} title="Clear all active filters in one click" onClick={p.onResetFilters}>
+          Reset filters
         </button>{' '}
         <button className="ghost" type="button" disabled={p.refreshing} onClick={p.onRefresh}>
           {p.refreshing ? 'Refreshing…' : 'Refresh from VEGR.AI'}

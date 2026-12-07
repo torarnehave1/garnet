@@ -804,8 +804,18 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       setNote('Shareable link', url)
     }
   }
-  const wr = useMemo(() => worldRows(rows, eff.world), [rows, eff.world])
+  const hasFilters = useMemo(() => Object.keys(compactFilters(eff)).length > 0, [eff])
+  function onResetFilters() {
+    keep.current = false
+    focusWant.current = null
+    setActivePresetId('')
+    storeView({ f: DEFAULT_FILTERS, focus: null })
+    setFilters(DEFAULT_FILTERS)
+    setNote('')
+  }
   const scopedForTypes = useMemo(() => shownRows(rows, { ...eff, type: '*' }), [rows, eff])
+  const scopedForTags = useMemo(() => shownRows(rows, { ...eff, tags: [] }), [rows, eff])
+  const scopedForYears = useMemo(() => shownRows(rows, { ...eff, year: '*', since: '*' }), [rows, eff])
   const types = useMemo(() => typeList(scopedForTypes, eff.find), [scopedForTypes, eff.find])
   // Typing narrows the list. When exactly one type is left, it is chosen.
   function onFind(text: string) {
@@ -828,7 +838,21 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     const shown = eff.type !== '*' && !types.names.includes(eff.type) ? [eff.type, ...types.names] : types.names
     return [first, ...shown.map((t) => ({ value: t, label: `${t} (${count.get(t) ?? 0})` }))]
   }, [types, eff.find, eff.type])
-  const tags = useMemo(() => tagCounts(wr), [wr])
+  const tags = useMemo(() => tagCounts(scopedForTags), [scopedForTags])
+  const yearOpts = useMemo(() => {
+    const opts = yearOptions(scopedForYears)
+    if (eff.year !== '*' && !opts.some((o) => o.value === eff.year)) {
+      return [opts[0], { value: eff.year, label: `${eff.year} (0)` }, ...opts.slice(1)]
+    }
+    return opts
+  }, [scopedForYears, eff.year])
+  const sinceOpts = useMemo(() => {
+    const opts = sinceOptions(scopedForYears)
+    if (eff.since !== '*' && !opts.some((o) => o.value === eff.since)) {
+      return [opts[0], { value: eff.since, label: `From ${eff.since}` }, ...opts.slice(1)]
+    }
+    return opts
+  }, [scopedForYears, eff.since])
   const tagLabel = !eff.tags.length ? 'All' : eff.tags.length === 1 ? eff.tags[0] : eff.tags.length + ' chosen'
 
   // "Play from": the first graph, or the first graph of each later year.
@@ -1291,10 +1315,12 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
             engine?.setK(fromK(v))
           }}
           worldOptions={worldOptions(rows, worlds)}
-          yearOptions={yearOptions(wr)}
-          sinceOptions={sinceOptions(wr)}
+          yearOptions={yearOpts}
+          sinceOptions={sinceOpts}
           typeOptions={typeOptions}
           tagLabel={tagLabel}
+          hasFilters={hasFilters}
+          onResetFilters={onResetFilters}
           onTags={() => setTagOpen(true)}
           onBulkTag={() => setBulkOpen(true)}
           presets={presets}
