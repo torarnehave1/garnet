@@ -46,9 +46,15 @@ export default function NodePreview({ user, graphId, nodeId, world, title, type,
 
   // A YouTube node has no renderer of its own: the panel plays the video.
   const video = node && (type === 'youtube-video' || type === 'youtube-live') ? youtubeId(node) : null
-  // An album-video node has none either: the panel plays the file from the Photos album.
+  // An album-video or realtime-video node has none either: the panel plays the file from its path.
   // A course step (kurs-steg) with a video is the same: a file in a Photos album (2026-11-19).
-  const file = !node ? null : type === 'album-video' ? albumVideoUrl(node) : type === 'kurs-steg' ? courseVideoUrl(node) : null
+  const file = !node
+    ? null
+    : type === 'album-video' || type === 'realtime-video'
+      ? albumVideoUrl(node)
+      : type === 'kurs-steg'
+        ? courseVideoUrl(node)
+        : null
   // Nor has an audio node: the panel plays the sound file, as Knowledge Editor does.
   const sound = node && type === 'audio' ? audioUrl(node) : null
 

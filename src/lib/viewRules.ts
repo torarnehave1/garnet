@@ -17,6 +17,7 @@ const RESERVE: Record<string, NodeView> = {
   'sanskrit-ord': 'right',
   'youtube-video': 'right',
   'album-video': 'right',
+  'realtime-video': 'right',
   audio: 'right',
   'kurs-steg': 'right',
   suksesshistorie: 'right',
