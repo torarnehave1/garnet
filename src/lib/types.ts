@@ -14,6 +14,8 @@ export interface Row {
   image: string
   // The address of the graph's header image, '' when it has none.
   header: string
+  // The graph's SEO slug (metadata.seoSlug), '' when it has none.
+  seoSlug?: string
   createdBy: string
   version: number | null
   // Sharing between Worlds (graph_shares, dev-worker 2026-11-19). Absent in an older cache.

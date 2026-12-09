@@ -22,6 +22,7 @@ interface IndexRow {
   image?: string | null
   // The graph's header image (graph_index, dev-worker 2026-11-19). Absent from an older server.
   headerImage?: string | null
+  seoSlug?: string | null
   sharedVia?: string
   sharedMode?: ShareMode
   sharedWith?: { world: string; mode: ShareMode }[]
@@ -51,6 +52,7 @@ function toRow(g: IndexRow): Row {
     types: g.nodeTypes || [],
     image: g.image || '',
     header: g.headerImage || '',
+    ...(g.seoSlug ? { seoSlug: g.seoSlug } : {}),
     createdBy: '',
     version: typeof g.version === 'number' && g.version > 0 ? g.version : null,
     ...(g.sharedVia ? { sharedVia: g.sharedVia, sharedMode: g.sharedMode === 'write' ? 'write' : 'read' } : {}),

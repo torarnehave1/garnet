@@ -29,6 +29,72 @@ function NodeText({ graphId, nodeId, user }: { graphId: string; nodeId: string; 
   return <div className="cardBody" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
+// SEO page badge + one-click social share bar for any graph with a live SEO page.
+function SeoShareBar({ graphId, title, world, initialSlug }: { graphId: string; title: string; world: string; initialSlug?: string }) {
+  const host = world ? `seo.${world}` : 'seo.vegvisr.org'
+  const [slug, setSlug] = useState(initialSlug || '')
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    setSlug(initialSlug || '')
+    setCopied(false)
+    let live = true
+    // Confirm live SEO page via /meta-by-graph (also works when index cache predates seoSlug).
+    fetch(`https://${host}/meta-by-graph?graphId=${encodeURIComponent(graphId)}`, { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (live && j?.slug) setSlug(String(j.slug))
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [graphId, host, initialSlug])
+
+  if (!slug) return null
+  const seoUrl = `https://${host}/graph/${encodeURIComponent(slug)}`
+  const encUrl = encodeURIComponent(seoUrl)
+  const encText = encodeURIComponent(title)
+
+  const copy = () => {
+    navigator.clipboard?.writeText(seoUrl).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    }).catch(() => {})
+  }
+
+  return (
+    <div className="seoShare">
+      <div className="seoShareHead">
+        <span className="seoBadge">SEO</span>
+        <a href={seoUrl} target="_blank" rel="noopener noreferrer" className="seoLink">
+          {host}/graph/{slug}
+        </a>
+      </div>
+      <div className="seoShareBtns">
+        <button type="button" className="seoBtn" onClick={copy}>
+          {copied ? 'Copied!' : 'Copy link'}
+        </button>
+        <a className="seoBtn" href={`https://www.facebook.com/sharer/sharer.php?u=${encUrl}`} target="_blank" rel="noopener noreferrer">
+          Facebook
+        </a>
+        <a className="seoBtn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`} target="_blank" rel="noopener noreferrer">
+          LinkedIn
+        </a>
+        <a className="seoBtn" href={`https://twitter.com/intent/tweet?url=${encUrl}&text=${encText}`} target="_blank" rel="noopener noreferrer">
+          X
+        </a>
+        <a className="seoBtn" href={`https://wa.me/?text=${encodeURIComponent(`${title} ${seoUrl}`)}`} target="_blank" rel="noopener noreferrer">
+          WhatsApp
+        </a>
+        <a className="seoBtn" href={`mailto:?subject=${encText}&body=${encodeURIComponent(`${title}\n\n${seoUrl}`)}`}>
+          Email
+        </a>
+      </div>
+    </div>
+  )
+}
+
 export function Card({ item, user, N, trace, skeleton, scopeAll, pair, onPickSecond, onClose, onDiagram }: { item: Item | null; user: User; N: number; trace?: { text: string; color: string }; skeleton: boolean; scopeAll: boolean; pair: Pair | null; onPickSecond: () => void; onClose: () => void; onDiagram: (n: NodeItem) => void }) {
   // After "Select a second member": the next click on the map picks it.
   const [picking, setPicking] = useState<string | null>(null)
@@ -108,6 +174,9 @@ export function Card({ item, user, N, trace, skeleton, scopeAll, pair, onPickSec
             Show the diagram
           </button>
         </p>
+      )}
+      {item.kind === 'g' && !item.virtual && (
+        <SeoShareBar graphId={item.id} title={item.title} world={item.world} initialSlug={item.seoSlug} />
       )}
       {link && (
         <div className="cardlink">

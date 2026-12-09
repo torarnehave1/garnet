@@ -59,6 +59,7 @@ export interface GraphItem extends Base {
   image: string
   // The graph's header image: drawn inside the circle once the circle is large on screen.
   header: string
+  seoSlug?: string
   createdBy: string
   version: number | null
   sharedVia?: string // reached only through a share with this World of the viewer's
@@ -381,6 +382,7 @@ export class Engine {
       r: g.virtual?.members != null ? Math.min(10, 1.8 + Math.sqrt(g.virtual.members) * 0.55) : Math.min(6, 1.8 + Math.sqrt(g.n) * 0.35),
       image: (g.types || []).includes(COURSE_TYPE) ? g.image || '' : '',
       header: g.header || '',
+      ...(g.seoSlug ? { seoSlug: g.seoSlug } : {}),
       color: g.tags.length ? colorOf(g.tags[0]) : LOOSE,
       sem: [],
       flowRows: 0,
@@ -1437,6 +1439,15 @@ export class Engine {
         ctx.setLineDash([3 / T.k, 2.5 / T.k])
         ctx.beginPath()
         ctx.arc(d.x, d.y, r + 2.2 / T.k, 0, 6.2832)
+        ctx.stroke()
+        ctx.restore()
+      } else if (d.seoSlug) {
+        // A graph with a published SEO page: a crisp teal ring so SEO-ready graphs stand out on the map.
+        ctx.save()
+        ctx.strokeStyle = '#2dd4bf'
+        ctx.lineWidth = 1.8 / T.k
+        ctx.beginPath()
+        ctx.arc(d.x, d.y, r + 2.4 / T.k, 0, 6.2832)
         ctx.stroke()
         ctx.restore()
       }

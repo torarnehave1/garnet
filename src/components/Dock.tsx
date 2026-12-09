@@ -165,6 +165,7 @@ export function Dock(p: DockProps) {
           options={[
             { value: '*', label: 'Any' },
             { value: 'live', label: 'Live on a domain' },
+            { value: 'seo', label: 'Has SEO page' },
             { value: 'published', label: 'Published' },
             { value: 'private', label: 'Private or draft' },
           ]}

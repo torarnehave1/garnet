@@ -149,6 +149,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
     if (tags.size && !r.tags.some((x) => tags.has(x))) return false
     if (f.type !== '*' && (r.types || []).indexOf(f.type) < 0) return false
     if (f.pub === 'live' && !r.live) return false
+    if (f.pub === 'seo' && !r.seoSlug) return false
     if (f.pub === 'published' && r.status !== 'published') return false
     if (f.pub === 'private' && r.status === 'published') return false
     return true
