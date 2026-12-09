@@ -1441,7 +1441,7 @@ export class Engine {
         ctx.arc(d.x, d.y, r + 2.2 / T.k, 0, 6.2832)
         ctx.stroke()
         ctx.restore()
-      } else if (d.seoSlug) {
+      } else if (d.status === 'published' && d.seoSlug) {
         // A graph with a published SEO page: a crisp teal ring so SEO-ready graphs stand out on the map.
         ctx.save()
         ctx.strokeStyle = '#2dd4bf'

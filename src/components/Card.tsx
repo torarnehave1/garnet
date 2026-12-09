@@ -29,17 +29,18 @@ function NodeText({ graphId, nodeId, user }: { graphId: string; nodeId: string; 
   return <div className="cardBody" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-// SEO page badge + one-click social share bar for any graph with a live SEO page.
-function SeoShareBar({ graphId, title, world, initialSlug }: { graphId: string; title: string; world: string; initialSlug?: string }) {
+// SEO page badge + one-click social share bar — shown ONLY when the graph is published
+// AND the SEO host's /meta-by-graph confirms a live SEO page (200 OK).
+function SeoShareBar({ graphId, title, world, status }: { graphId: string; title: string; world: string; status: string }) {
   const host = world ? `seo.${world}` : 'seo.vegvisr.org'
-  const [slug, setSlug] = useState(initialSlug || '')
+  const [slug, setSlug] = useState('')
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    setSlug(initialSlug || '')
+    setSlug('')
     setCopied(false)
+    if (status !== 'published') return
     let live = true
-    // Confirm live SEO page via /meta-by-graph (also works when index cache predates seoSlug).
     fetch(`https://${host}/meta-by-graph?graphId=${encodeURIComponent(graphId)}`, { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -49,7 +50,7 @@ function SeoShareBar({ graphId, title, world, initialSlug }: { graphId: string; 
     return () => {
       live = false
     }
-  }, [graphId, host, initialSlug])
+  }, [graphId, host, status])
 
   if (!slug) return null
   const seoUrl = `https://${host}/graph/${encodeURIComponent(slug)}`
@@ -176,7 +177,7 @@ export function Card({ item, user, N, trace, skeleton, scopeAll, pair, onPickSec
         </p>
       )}
       {item.kind === 'g' && !item.virtual && (
-        <SeoShareBar graphId={item.id} title={item.title} world={item.world} initialSlug={item.seoSlug} />
+        <SeoShareBar graphId={item.id} title={item.title} world={item.world} status={item.status} />
       )}
       {link && (
         <div className="cardlink">
