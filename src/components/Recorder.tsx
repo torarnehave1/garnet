@@ -81,7 +81,11 @@ export function Recorder({ user }: { user: User }) {
     let screen: MediaStream
     try {
       // The browser asks what to share: the tab, a window or the whole screen.
-      screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false })
+      screen = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: false,
+        selfBrowserSurface: 'include',
+      } as DisplayMediaStreamOptions)
     } catch {
       return // the person closed the browser's own question: nothing to record
     }
