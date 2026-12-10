@@ -2,6 +2,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import { select, type Selection } from 'd3-selection'
 import 'd3-transition'
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
+import { isFlowGraph } from '../lib/flow'
 import { courseOrder, flowOrder, iconKey, laneColor, nodeName, STATUS_COLOR, statusKind, taskOrder, type StatusKind } from '../lib/graphRules'
 import { TRACE_COLOR, traceStrength } from '../lib/searchTrace'
 import { INTEREST_COLOR, interestKey } from '../lib/interest'
@@ -1441,15 +1442,28 @@ export class Engine {
         ctx.arc(d.x, d.y, r + 2.2 / T.k, 0, 6.2832)
         ctx.stroke()
         ctx.restore()
-      } else if (d.status === 'published' && d.seoSlug) {
-        // A graph with a published SEO page: a crisp teal ring so SEO-ready graphs stand out on the map.
-        ctx.save()
-        ctx.strokeStyle = '#2dd4bf'
-        ctx.lineWidth = 1.8 / T.k
-        ctx.beginPath()
-        ctx.arc(d.x, d.y, r + 2.4 / T.k, 0, 6.2832)
-        ctx.stroke()
-        ctx.restore()
+      } else {
+        const hasSeo = d.status === 'published' && Boolean(d.seoSlug)
+        if (hasSeo) {
+          // A graph with a published SEO page: a crisp teal ring so SEO-ready graphs stand out on the map.
+          ctx.save()
+          ctx.strokeStyle = '#2dd4bf'
+          ctx.lineWidth = 1.8 / T.k
+          ctx.beginPath()
+          ctx.arc(d.x, d.y, r + 2.4 / T.k, 0, 6.2832)
+          ctx.stroke()
+          ctx.restore()
+        }
+        if (isFlowGraph(d.types)) {
+          // A Flow graph: a crisp blue ring so Flow graphs stand out on the map.
+          ctx.save()
+          ctx.strokeStyle = '#3b82f6'
+          ctx.lineWidth = 1.8 / T.k
+          ctx.beginPath()
+          ctx.arc(d.x, d.y, r + (hasSeo ? 4.4 : 2.4) / T.k, 0, 6.2832)
+          ctx.stroke()
+          ctx.restore()
+        }
       }
       const z = T.k / this.zoom0
       if (d.header && z > HEADER_FROM_Z && !fresh) {
