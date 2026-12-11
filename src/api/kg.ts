@@ -331,3 +331,53 @@ export async function removeGraphNode(
   graphCache.delete(graphId)
   return a
 }
+
+// Granular World Sharing (world_access_grants, dev-worker 2026-12-11)
+export type GrantScope = 'graph' | 'graph_set' | 'meta_area' | 'world'
+export type GrantGranteeType = 'world' | 'user'
+export type GrantPermission = 'read' | 'write' | 'manage'
+
+export interface WorldGrant {
+  id: string
+  sourceWorld: string
+  scopeType: GrantScope
+  scopeValue: string
+  granteeType: GrantGranteeType
+  granteeId: string
+  permission: GrantPermission
+  includeMedia: boolean
+  grantedBy: string
+  createdAt: string
+  expiresAt: string | null
+  revokedAt: string | null
+}
+
+export async function listWorldGrants(user: User, sourceWorld: string, includeRevoked = false): Promise<WorldGrant[]> {
+  const a = await mcpCall<{ grants?: WorldGrant[] }>(user, 'list_world_grants', { sourceWorld, includeRevoked })
+  return Array.isArray(a.grants) ? a.grants : []
+}
+
+export async function grantWorldAccess(
+  user: User,
+  input: {
+    sourceWorld: string
+    scopeType: GrantScope
+    scopeValue?: string | string[]
+    granteeType: GrantGranteeType
+    granteeId: string
+    permission: GrantPermission
+    includeMedia?: boolean
+    expiryDays?: number
+    expiresAt?: string | null
+  },
+): Promise<WorldGrant> {
+  const a = await mcpCall<{ grant: WorldGrant }>(user, 'grant_world_access', input)
+  clearCaches()
+  return a.grant
+}
+
+export async function revokeWorldGrant(user: User, sourceWorld: string, grantId: string): Promise<boolean> {
+  const a = await mcpCall<{ revoked?: boolean }>(user, 'revoke_world_grant', { sourceWorld, grantId })
+  clearCaches()
+  return Boolean(a.revoked)
+}

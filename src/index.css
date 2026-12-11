@@ -466,3 +466,8 @@ button.pick { min-width: 0; background: var(--bg); color: var(--ink); border: 1p
 .legend-list li { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .legend-name { font-weight: 600; color: var(--ink); white-space: nowrap; }
 .legend-desc { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.grants-world { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.grants-world select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.grants-pick { display: flex; flex-direction: column; gap: 6px; }
+.grants-checklist { max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }

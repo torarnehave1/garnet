@@ -18,6 +18,7 @@ import { Login } from './components/Login'
 import { applyRules, nodeView, readRules, RULES_GRAPH_ID } from './lib/viewRules'
 import { BUILTIN_OUTLOOK_RULES, findOutlookGraph, mergeOutlookRules, readOutlookRules, type OutlookRule } from './lib/outlookRules'
 import { OutlookLegend, RulesPanel } from './components/RulesPanel'
+import { GrantsPanel } from './components/GrantsPanel'
 import { PulseBar } from './components/PulseBar'
 import { SearchBar, type Found } from './components/SearchBar'
 import { ImpersonationBar, isImpersonating, returnToOwnLogin } from './components/ImpersonationBar'
@@ -316,6 +317,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const effRef = useRef(eff)
   effRef.current = eff
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [grantsOpen, setGrantsOpen] = useState(false)
   const [outlookRules, setOutlookRules] = useState<OutlookRule[]>(BUILTIN_OUTLOOK_RULES)
   const outlookGraph = useMemo(() => findOutlookGraph(rows, eff.world), [rows, eff.world])
 
@@ -1122,6 +1124,9 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         <button className="ghost" type="button" aria-pressed={rulesOpen} onClick={() => setRulesOpen((v) => !v)}>
           Rules
         </button>
+        <button className="ghost" type="button" aria-pressed={grantsOpen} onClick={() => setGrantsOpen((v) => !v)}>
+          Grants
+        </button>
         <button className="ghost" type="button" aria-pressed={chat === 'open'} onClick={() => setChat(chat === 'open' ? 'closed' : 'open')}>
           Chat
         </button>
@@ -1267,6 +1272,15 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         outlookGraph={outlookGraph}
         rules={outlookRules}
         onClose={() => setRulesOpen(false)}
+        onChanged={() => refresh()}
+      />
+      <GrantsPanel
+        open={grantsOpen}
+        user={user}
+        worlds={worlds}
+        activeWorld={eff.world}
+        rows={rows}
+        onClose={() => setGrantsOpen(false)}
         onChanged={() => refresh()}
       />
       {!panelsHidden && <OutlookLegend rules={outlookRules} onOpenRules={() => setRulesOpen(true)} />}
