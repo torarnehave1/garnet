@@ -12,7 +12,7 @@ export const OUTLOOK_TAG = 'GARNET-OUTLOOK'
 
 export type RuleScope = 'graph' | 'node'
 export type RingStyle = 'none' | 'solid' | 'dashed'
-export type NodeShape = 'circle' | 'square' | 'diamond'
+export type NodeShape = 'circle' | 'square' | 'diamond' | 'triangle' | 'oval' | 'star' | 'hexagon'
 
 export type MatchField = 'status' | 'has' | 'type' | 'tag' | 'world' | 'shared' | 'title' | 'label'
 
@@ -143,10 +143,10 @@ function parseRing(raw: string): { color: string; style: RingStyle; width: numbe
   return { color, style, width }
 }
 
+const SHAPES = new Set<NodeShape>(['circle', 'square', 'diamond', 'triangle', 'oval', 'star', 'hexagon'])
 function parseShape(raw: string): NodeShape {
-  const lo = raw.toLowerCase()
-  if (lo === 'square' || lo === 'diamond' || lo === 'circle') return lo
-  return 'circle'
+  const lo = raw.toLowerCase() as NodeShape
+  return SHAPES.has(lo) ? lo : 'circle'
 }
 
 /**

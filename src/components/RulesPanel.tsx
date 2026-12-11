@@ -36,6 +36,34 @@ function Swatch({ rule }: { rule: Pick<OutlookRule, 'shape' | 'ringColor' | 'rin
           <polygon points="12,5 19,12 12,19 5,12" fill={fill} />
           {ring && <polygon points="12,2.2 21.8,12 12,21.8 2.2,12" fill="none" stroke={ring} strokeWidth="1.8" strokeDasharray={dash} />}
         </>
+      ) : rule.shape === 'triangle' ? (
+        <>
+          <polygon points="12,5.5 18.5,17.5 5.5,17.5" fill={fill} />
+          {ring && <polygon points="12,2.2 21.3,19.3 2.7,19.3" fill="none" stroke={ring} strokeWidth="1.8" strokeDasharray={dash} />}
+        </>
+      ) : rule.shape === 'oval' ? (
+        <>
+          <ellipse cx="12" cy="12" rx="7.2" ry="4.5" fill={fill} />
+          {ring && <ellipse cx="12" cy="12" rx="10.2" ry="7.2" fill="none" stroke={ring} strokeWidth="1.8" strokeDasharray={dash} />}
+        </>
+      ) : rule.shape === 'hexagon' ? (
+        <>
+          <polygon points="17.5,8.8 17.5,15.2 12,18.4 6.5,15.2 6.5,8.8 12,5.6" fill={fill} />
+          {ring && <polygon points="20.2,7.3 20.2,16.7 12,21.4 3.8,16.7 3.8,7.3 12,2.6" fill="none" stroke={ring} strokeWidth="1.8" strokeDasharray={dash} />}
+        </>
+      ) : rule.shape === 'star' ? (
+        <>
+          <polygon points="12,5.2 13.8,9.5 18.5,9.9 14.9,12.9 16,17.5 12,15 8,17.5 9.1,12.9 5.5,9.9 10.2,9.5" fill={fill} />
+          {ring && (
+            <polygon
+              points="12,2 14.6,8.2 21.3,8.8 16.2,13.2 17.8,19.8 12,16.2 6.2,19.8 7.8,13.2 2.7,8.8 9.4,8.2"
+              fill="none"
+              stroke={ring}
+              strokeWidth="1.5"
+              strokeDasharray={dash}
+            />
+          )}
+        </>
       ) : (
         <>
           <circle cx="12" cy="12" r="5.5" fill={fill} />
@@ -341,6 +369,10 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
                     <option value="circle">Circle</option>
                     <option value="square">Square</option>
                     <option value="diamond">Diamond</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="oval">Oval</option>
+                    <option value="star">Star</option>
+                    <option value="hexagon">Hexagon</option>
                   </select>
                 </label>
               </div>

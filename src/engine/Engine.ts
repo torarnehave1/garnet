@@ -2600,6 +2600,40 @@ export class Engine {
       ctx.lineTo(x, y + s)
       ctx.lineTo(x - s, y)
       ctx.closePath()
+    } else if (shape === 'triangle') {
+      const s = r * 1.3
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 3
+        const px = x + Math.cos(a) * s
+        const py = y + Math.sin(a) * s
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+    } else if (shape === 'oval') {
+      ctx.ellipse(x, y, r * 1.35, r * 0.85, 0, 0, 6.2832)
+    } else if (shape === 'hexagon') {
+      const s = r * 1.15
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 6 + (i * Math.PI * 2) / 6
+        const px = x + Math.cos(a) * s
+        const py = y + Math.sin(a) * s
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+    } else if (shape === 'star') {
+      const outer = r * 1.35
+      const inner = r * 0.6
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5
+        const rad = i % 2 === 0 ? outer : inner
+        const px = x + Math.cos(a) * rad
+        const py = y + Math.sin(a) * rad
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
     } else {
       ctx.arc(x, y, r, 0, 6.2832)
     }
