@@ -8,7 +8,7 @@ import {
   type GrantScope,
   type WorldGrant,
 } from '../api/kg'
-import { normTag } from '../lib/rows'
+import { normTag, PLATFORM_WORLD, SHARED } from '../lib/rows'
 import type { Row, User } from '../lib/types'
 
 export interface GrantsPanelProps {
@@ -43,9 +43,21 @@ function formatDate(iso: string | null): string {
   return Number.isFinite(d.getTime()) ? d.toLocaleDateString() : iso
 }
 
+function worldLabel(w: string): string {
+  return w === PLATFORM_WORLD ? SHARED : w
+}
+
 export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, onChanged }: GrantsPanelProps) {
-  const realWorlds = useMemo(() => [...new Set(worlds.filter((w) => w && w !== '*' && w !== '__shared__'))].sort(), [worlds])
-  const initialWorld = activeWorld && realWorlds.includes(activeWorld) ? activeWorld : realWorlds[0] || ''
+  const realWorlds = useMemo(() => {
+    const named = [...new Set(worlds.filter((w) => w && w !== '*' && w !== '__shared__' && w !== PLATFORM_WORLD))].sort()
+    return [PLATFORM_WORLD, ...named]
+  }, [worlds])
+  const initialWorld =
+    activeWorld === ''
+      ? PLATFORM_WORLD
+      : activeWorld && realWorlds.includes(activeWorld)
+        ? activeWorld
+        : realWorlds[0] || PLATFORM_WORLD
   const [sourceWorld, setSourceWorld] = useState(initialWorld)
   const [grants, setGrants] = useState<WorldGrant[]>([])
   const [loading, setLoading] = useState(false)
@@ -67,7 +79,10 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
   const [includeMedia, setIncludeMedia] = useState(false)
   const [expiryDays, setExpiryDays] = useState<number>(30)
 
-  const worldGraphs = useMemo(() => rows.filter((r) => !r.virtual && r.world === sourceWorld), [rows, sourceWorld])
+  const worldGraphs = useMemo(
+    () => rows.filter((r) => !r.virtual && (sourceWorld === PLATFORM_WORLD ? !r.world : r.world === sourceWorld)),
+    [rows, sourceWorld],
+  )
   const worldTags = useMemo(() => {
     const s = new Set<string>()
     for (const r of worldGraphs) for (const t of r.tags) s.add(normTag(t))
@@ -222,7 +237,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
             >
               {realWorlds.map((w) => (
                 <option key={w} value={w}>
-                  {w}
+                  {worldLabel(w)}
                 </option>
               ))}
             </select>
@@ -279,7 +294,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
 
             {scopeType === 'graph' && (
               <label>
-                Graph in {sourceWorld}
+                Graph in {worldLabel(sourceWorld)}
                 <select value={singleGraphId} onChange={(e) => setSingleGraphId(e.target.value)}>
                   <option value="">Choose a graph…</option>
                   {worldGraphs.map((g) => (
@@ -352,7 +367,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
                   <select value={granteeWorld || otherWorlds[0] || ''} onChange={(e) => setGranteeWorld(e.target.value)}>
                     {otherWorlds.map((w) => (
                       <option key={w} value={w}>
-                        {w}
+                        {worldLabel(w)}
                       </option>
                     ))}
                   </select>
@@ -383,8 +398,8 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
             {confirmGrant ? (
               <div className="rules-confirm">
                 <p>
-                  Grant <strong>{permission}</strong> access on <strong>{sourceWorld}</strong> ({scopeSummary()}) to{' '}
-                  <strong>{effectiveGrantee}</strong>
+                  Grant <strong>{permission}</strong> access on <strong>{worldLabel(sourceWorld)}</strong> ({scopeSummary()}) to{' '}
+                  <strong>{worldLabel(effectiveGrantee)}</strong>
                   {expiryDays > 0 ? ` for ${expiryDays} days` : ' until revoked'}? Audio playback:{' '}
                   <strong>{includeMedia ? 'allowed' : 'blocked'}</strong>.
                 </p>
@@ -418,7 +433,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
         ) : (
           <div className="rules-list">
             {loading && <div className="rules-sub">Loading grants…</div>}
-            {!loading && !grants.length && <div className="rules-sub">No active grants on {sourceWorld || 'this World'}.</div>}
+            {!loading && !grants.length && <div className="rules-sub">No active grants on {worldLabel(sourceWorld) || 'this World'}.</div>}
             {grants.map((g) => (
               <div key={g.id} className="rule-item">
                 <div className="rule-info">
@@ -445,8 +460,8 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
         {confirmRevoke && (
           <div className="rules-confirm">
             <p>
-              Immediately revoke <strong>{confirmRevoke.permission}</strong> access on <strong>{confirmRevoke.sourceWorld}</strong> for{' '}
-              <strong>{confirmRevoke.granteeId}</strong>?
+              Immediately revoke <strong>{confirmRevoke.permission}</strong> access on <strong>{worldLabel(confirmRevoke.sourceWorld)}</strong> for{' '}
+              <strong>{worldLabel(confirmRevoke.granteeId)}</strong>?
             </p>
             <div className="rules-actions">
               <button type="button" disabled={busy} onClick={() => doRevoke(confirmRevoke)}>

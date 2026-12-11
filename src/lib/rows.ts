@@ -2,7 +2,8 @@ import type { Filters, Row } from './types'
 
 export const PALETTE = ['#f2b45a', '#6fd3c7', '#ef8fa3', '#9db7ff', '#c9a2f2', '#9bd67a', '#f29a6b', '#6fc3ef']
 export const LOOSE = '#7f8ea8'
-export const SHARED = 'Vegvisr.org (shared)'
+export const SHARED = 'Vegvisr.org Plattform'
+export const PLATFORM_WORLD = 'vegvisr.org'
 
 export function hash(s: string): number {
   let h = 0
