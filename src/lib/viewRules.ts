@@ -62,3 +62,8 @@ export function nodeView(type: string | undefined): 'full' | 'right' | null {
   const v = type ? rules[type] : undefined
   return v === 'full' || v === 'right' ? v : null
 }
+
+/** Snapshot of all currently active Content Presentation rules (sorted by node type). */
+export function currentViewRules(): [string, NodeView][] {
+  return Object.entries(rules).sort((a, b) => a[0].localeCompare(b[0]))
+}

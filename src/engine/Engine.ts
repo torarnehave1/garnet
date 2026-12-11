@@ -2,7 +2,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import { select, type Selection } from 'd3-selection'
 import 'd3-transition'
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
-import { isFlowGraph } from '../lib/flow'
+import { BUILTIN_OUTLOOK_RULES, resolveGraphVisual, resolveNodeVisual, type NodeShape, type OutlookRule, type VisualRing } from '../lib/outlookRules'
 import { courseOrder, flowOrder, iconKey, laneColor, nodeName, STATUS_COLOR, statusKind, taskOrder, type StatusKind } from '../lib/graphRules'
 import { TRACE_COLOR, traceStrength } from '../lib/searchTrace'
 import { INTEREST_COLOR, interestKey } from '../lib/interest'
@@ -230,6 +230,11 @@ export class Engine {
   speed = 8
   showMeta = true
   showSem = true
+  // Per-World Node Outlook rules (lib/outlookRules.ts): rings, shapes and fills on graphs and inner nodes.
+  private outlookRules: OutlookRule[] = BUILTIN_OUTLOOK_RULES
+  setOutlookRules(rules: OutlookRule[]) {
+    this.outlookRules = rules
+  }
   // The pulse layer: saved changes in the last week per graph id (lib/pulse.ts), and how it is shown.
   pulseMode: PulseMode = 'off'
   pulse: Map<string, number> = new Map()
@@ -1383,17 +1388,15 @@ export class Engine {
       for (const d of this.inner) {
         if (d.order >= kk) continue
         ctx.globalAlpha = this.isNear(d) ? 0.85 : 0.1
-        ctx.fillStyle = (d.status && STATUS_COLOR[d.status]) || d.color
         // A project timeline's event is its box, and its section is its band: no dot for them.
         if (d.pt && d.pt.kind !== 'milestone') continue
-        // Flow and task column nodes are squares; every other node is a dot.
-        if (d.flow) {
-          ctx.fillRect(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2)
-          continue
-        }
-        ctx.beginPath()
-        ctx.arc(d.x, d.y, d.r, 0, 6.2832)
+        const nv = resolveNodeVisual(this.outlookRules, { label: d.label, type: d.type, status: d.status })
+        ctx.fillStyle = nv.fill || (d.status && STATUS_COLOR[d.status]) || d.color
+        // Flow and task column nodes are squares; every other node uses its outlook shape (default dot).
+        const shape: NodeShape = d.flow ? 'square' : nv.shape
+        this.traceShape(ctx, shape, d.x, d.y, d.r)
         ctx.fill()
+        if (nv.rings.length) this.drawRings(ctx, shape, nv.rings, d.x, d.y, d.r, T.k)
       }
       this.drawTypeIcons(kk)
       // A ring round each node that holds the searched text.
@@ -1417,7 +1420,8 @@ export class Engine {
       const age = kk - d.order
       const fresh = this.playing && age < 14
       ctx.globalAlpha = (this.isNear(d) ? 0.95 : 0.12) * (pulseOn && this.pulseMode !== 'count' && !this.pulseN(d.id) ? 0.35 : 1)
-      ctx.fillStyle = fresh ? '#ffffff' : d.color
+      const gv = d.virtual ? null : resolveGraphVisual(this.outlookRules, d)
+      ctx.fillStyle = fresh ? '#ffffff' : gv?.fill || d.color
       const r = d.r + (fresh ? (14 - age) * 0.35 : 0)
       if (d.image) {
         // A course: a square in the graph's colour, its card image inside once it has loaded.
@@ -1427,10 +1431,11 @@ export class Engine {
           const edge = r * 0.08
           ctx.drawImage(pic, d.x - r + edge, d.y - r + edge, (r - edge) * 2, (r - edge) * 2)
         }
+        if (gv?.rings.length) this.drawRings(ctx, 'square', gv.rings, d.x, d.y, r, T.k)
         continue
       }
-      ctx.beginPath()
-      ctx.arc(d.x, d.y, r, 0, 6.2832)
+      const shape: NodeShape = gv?.shape || 'circle'
+      this.traceShape(ctx, shape, d.x, d.y, r)
       ctx.fill()
       if (d.virtual) {
         // Not a real graph: a dashed ring round it, so a Virtual World is never read as a real one.
@@ -1442,28 +1447,8 @@ export class Engine {
         ctx.arc(d.x, d.y, r + 2.2 / T.k, 0, 6.2832)
         ctx.stroke()
         ctx.restore()
-      } else {
-        const hasSeo = d.status === 'published' && Boolean(d.seoSlug)
-        if (hasSeo) {
-          // A graph with a published SEO page: a crisp teal ring so SEO-ready graphs stand out on the map.
-          ctx.save()
-          ctx.strokeStyle = '#2dd4bf'
-          ctx.lineWidth = 1.8 / T.k
-          ctx.beginPath()
-          ctx.arc(d.x, d.y, r + 2.4 / T.k, 0, 6.2832)
-          ctx.stroke()
-          ctx.restore()
-        }
-        if (isFlowGraph(d.types)) {
-          // A Flow graph: a crisp blue ring so Flow graphs stand out on the map.
-          ctx.save()
-          ctx.strokeStyle = '#3b82f6'
-          ctx.lineWidth = 1.8 / T.k
-          ctx.beginPath()
-          ctx.arc(d.x, d.y, r + (hasSeo ? 4.4 : 2.4) / T.k, 0, 6.2832)
-          ctx.stroke()
-          ctx.restore()
-        }
+      } else if (gv?.rings.length) {
+        this.drawRings(ctx, shape, gv.rings, d.x, d.y, r, T.k)
       }
       const z = T.k / this.zoom0
       if (d.header && z > HEADER_FROM_Z && !fresh) {
@@ -2602,5 +2587,35 @@ export class Engine {
       ctx.fillText(text, put[0], put[1] + h * 0.82)
     }
     ctx.textAlign = 'center'
+  }
+
+  private traceShape(ctx: CanvasRenderingContext2D, shape: NodeShape, x: number, y: number, r: number) {
+    ctx.beginPath()
+    if (shape === 'square') {
+      ctx.rect(x - r, y - r, r * 2, r * 2)
+    } else if (shape === 'diamond') {
+      const s = r * 1.25
+      ctx.moveTo(x, y - s)
+      ctx.lineTo(x + s, y)
+      ctx.lineTo(x, y + s)
+      ctx.lineTo(x - s, y)
+      ctx.closePath()
+    } else {
+      ctx.arc(x, y, r, 0, 6.2832)
+    }
+  }
+
+  private drawRings(ctx: CanvasRenderingContext2D, shape: NodeShape, rings: VisualRing[], x: number, y: number, r: number, k: number) {
+    ctx.save()
+    for (let i = 0; i < rings.length; i++) {
+      const ring = rings[i]
+      const pad = (2.4 + i * 2.2) / k
+      ctx.strokeStyle = ring.color
+      ctx.lineWidth = ring.width / k
+      ctx.setLineDash(ring.style === 'dashed' ? [3 / k, 2.5 / k] : [])
+      this.traceShape(ctx, shape, x, y, r + pad)
+      ctx.stroke()
+    }
+    ctx.restore()
   }
 }

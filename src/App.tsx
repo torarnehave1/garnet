@@ -16,6 +16,8 @@ import { readHidden, saveHidden } from './lib/dockHidden'
 import { buildShareUrl, compactFilters, readPresets, readViewFromUrl, writePresets, type SavedPreset } from './lib/viewLink'
 import { Login } from './components/Login'
 import { applyRules, nodeView, readRules, RULES_GRAPH_ID } from './lib/viewRules'
+import { BUILTIN_OUTLOOK_RULES, findOutlookGraph, mergeOutlookRules, readOutlookRules, type OutlookRule } from './lib/outlookRules'
+import { OutlookLegend, RulesPanel } from './components/RulesPanel'
 import { PulseBar } from './components/PulseBar'
 import { SearchBar, type Found } from './components/SearchBar'
 import { ImpersonationBar, isImpersonating, returnToOwnLogin } from './components/ImpersonationBar'
@@ -313,6 +315,10 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const eff = useMemo(() => reconcile(filters, rows, worlds), [filters, rows, worlds])
   const effRef = useRef(eff)
   effRef.current = eff
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [outlookRules, setOutlookRules] = useState<OutlookRule[]>(BUILTIN_OUTLOOK_RULES)
+  const outlookGraph = useMemo(() => findOutlookGraph(rows, eff.world), [rows, eff.world])
+
   // Where a clicked node of each type opens: read from the rules graph at start and after every
   // refresh (rows change, and Refresh has emptied the graph cache). Unreadable: the reserve in code.
   useEffect(() => {
@@ -328,6 +334,29 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       live = false
     }
   }, [user, rows])
+
+  // Per-World Node Outlook rules: read from this World's #GARNET-OUTLOOK graph when present.
+  useEffect(() => {
+    if (!outlookGraph) {
+      setOutlookRules(BUILTIN_OUTLOOK_RULES)
+      return
+    }
+    let live = true
+    loadGraph(user, outlookGraph.id)
+      .then((g) => {
+        if (live) setOutlookRules(mergeOutlookRules(readOutlookRules(g.nodes)))
+      })
+      .catch(() => {
+        if (live) setOutlookRules(BUILTIN_OUTLOOK_RULES)
+      })
+    return () => {
+      live = false
+    }
+  }, [user, outlookGraph, rows])
+
+  useEffect(() => {
+    engine?.setOutlookRules(outlookRules)
+  }, [engine, outlookRules])
 
   /* ---------- text search of the map ---------- */
   // searchQ is the search that is on; found is the server's answer to it. The map then keeps only
@@ -1090,6 +1119,9 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 
       <div className="authbar">
         {!isImpersonating() && <Recorder user={user} />}
+        <button className="ghost" type="button" aria-pressed={rulesOpen} onClick={() => setRulesOpen((v) => !v)}>
+          Rules
+        </button>
         <button className="ghost" type="button" aria-pressed={chat === 'open'} onClick={() => setChat(chat === 'open' ? 'closed' : 'open')}>
           Chat
         </button>
@@ -1228,6 +1260,16 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           }}
         />
       )}
+      <RulesPanel
+        open={rulesOpen}
+        user={user}
+        world={eff.world}
+        outlookGraph={outlookGraph}
+        rules={outlookRules}
+        onClose={() => setRulesOpen(false)}
+        onChanged={() => refresh()}
+      />
+      {!panelsHidden && <OutlookLegend rules={outlookRules} onOpenRules={() => setRulesOpen(true)} />}
 
       <div className="bottom">
         <div className="above">

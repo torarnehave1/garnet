@@ -421,3 +421,48 @@ button.pick { min-width: 0; background: var(--bg); color: var(--ink); border: 1p
   border-color: #2dd4bf;
   color: #5eead4;
 }
+
+
+/* Rules panel (Node Outlook + Content Presentation) and viewer Legend */
+.rulespanel { max-width: 540px; max-height: 680px; z-index: 8; }
+.rules-tabs { display: flex; gap: 6px; }
+.rules-tabs button.active { background: var(--accent); color: #0b1220; border-color: var(--accent); }
+.rules-body { overflow: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.rules-sub { margin: 0; color: var(--muted); line-height: 1.45; }
+.rules-sub a, .rules-meta a { color: var(--accent); }
+.rules-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; background: rgba(11, 18, 32, 0.65); border: 1px solid var(--line); border-radius: 8px; }
+.rules-id { color: var(--muted); font-size: 11px; }
+.rules-err { padding: 8px 10px; border-radius: 8px; background: rgba(224, 96, 126, 0.14); border: 1px solid #e0607e; color: #ffd4de; }
+.rules-list { display: flex; flex-direction: column; gap: 6px; }
+.rule-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(39, 56, 90, 0.7); border-radius: 8px; background: rgba(11, 18, 32, 0.45); }
+.rule-item.rule-off { opacity: 0.55; }
+.rule-swatch { flex: none; }
+.rule-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rule-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rule-badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(94, 234, 212, 0.12); color: var(--muted); border: 1px solid var(--line); }
+.rule-match { font-size: 11px; color: #93c5fd; overflow-wrap: anywhere; }
+.rule-legend { font-size: 12px; color: var(--muted); }
+.rule-btns { display: flex; gap: 4px; flex: none; }
+.rules-form { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(11, 18, 32, 0.55); }
+.rules-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.rules-form input[type='text'], .rules-form input:not([type]), .rules-form select { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.rules-form input[type='color'] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); cursor: pointer; }
+.rules-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.rules-fill { display: flex; align-items: center; gap: 6px; }
+.rules-presets { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.rules-presets button { font-size: 11px; padding: 3px 7px; }
+.rules-hint { font-size: 11px; color: var(--muted); opacity: 0.85; }
+.rules-check { flex-direction: row !important; align-items: center; gap: 8px !important; color: var(--ink) !important; cursor: pointer; }
+.rules-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.rules-preview { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(20, 29, 49, 0.8); border: 1px dashed var(--line); }
+.rules-confirm { padding: 10px; border-radius: 8px; border: 1px solid #e8a33d; background: rgba(232, 163, 61, 0.1); }
+.rules-confirm p { margin: 0 0 8px; color: #f2ead8; }
+.rules-actions { display: flex; gap: 8px; }
+
+.legend { position: absolute; right: 16px; top: 62px; z-index: 4; max-width: 240px; background: rgba(16, 26, 44, 0.9); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; backdrop-filter: blur(6px); }
+.legend-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.legend-toggle, .legend-edit { font-size: 12px; padding: 2px 6px; }
+.legend-list { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.legend-list li { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.legend-name { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.legend-desc { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -290,3 +290,44 @@ export async function createGraph(
   clearCaches()
   return a
 }
+
+export async function loadGraphFresh(user: User, id: string): Promise<KgGraph> {
+  graphCache.delete(id)
+  return loadGraph(user, id)
+}
+
+export async function addGraphNode(
+  user: User,
+  graphId: string,
+  node: { id?: string; label: string; type?: string; info?: string; color?: string; visible?: boolean },
+  expectedVersion?: number,
+): Promise<{ nodeId?: string; version?: number }> {
+  const args: Record<string, unknown> = { graphId, node }
+  if (typeof expectedVersion === 'number') args.expectedVersion = expectedVersion
+  const a = await mcpCall<{ nodeId?: string; version?: number }>(user, 'add_node', args)
+  graphCache.delete(graphId)
+  return a
+}
+
+export async function updateGraphNode(
+  user: User,
+  graphId: string,
+  nodeId: string,
+  fields: { label?: string; info?: string; color?: string },
+  expectedVersion: number,
+): Promise<{ version?: number }> {
+  const a = await mcpCall<{ version?: number }>(user, 'update_node', { graphId, nodeId, fields, expectedVersion })
+  graphCache.delete(graphId)
+  return a
+}
+
+export async function removeGraphNode(
+  user: User,
+  graphId: string,
+  nodeId: string,
+  expectedVersion: number,
+): Promise<{ version?: number }> {
+  const a = await mcpCall<{ version?: number }>(user, 'remove_node', { graphId, nodeId, expectedVersion })
+  graphCache.delete(graphId)
+  return a
+}
