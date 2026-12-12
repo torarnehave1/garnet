@@ -36,6 +36,8 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/:/g, '-')
 export function Recorder({ user }: { user: User }) {
   const [recording, setRecording] = useState(false)
   const [mic, setMic] = useState(false)
+  const [cam, setCam] = useState(false)
+  const [camPos, setCamPos] = useState<{ x: number; y: number }>({ x: 0.08, y: 0.84 })
   const [elapsed, setElapsed] = useState(0)
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState('')
@@ -55,17 +57,81 @@ export function Recorder({ user }: { user: User }) {
   const recorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   const blob = useRef<Blob | null>(null)
+  const screenStream = useRef<MediaStream | null>(null)
   const micStream = useRef<MediaStream | null>(null)
+  const camStream = useRef<MediaStream | null>(null)
+  const camBubbleVideo = useRef<HTMLVideoElement | null>(null)
+  const camPosRef = useRef<{ x: number; y: number }>({ x: 0.08, y: 0.84 })
+  const drawTimer = useRef<number>(0)
   const timer = useRef<number>(0)
   const started = useRef(0)
   const withMic = useRef(false)
 
+  const stopCamera = useCallback(() => {
+    camStream.current?.getTracks().forEach((t) => t.stop())
+    camStream.current = null
+    setCam(false)
+  }, [])
+
+  const toggleCam = useCallback(async () => {
+    setStartErr('')
+    if (cam) {
+      stopCamera()
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStartErr('This browser cannot access the camera.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 480 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      })
+      camStream.current = stream
+      stream.getVideoTracks()[0]?.addEventListener('ended', stopCamera)
+      setCam(true)
+    } catch {
+      setStartErr('Camera access was blocked or no camera was found.')
+    }
+  }, [cam, stopCamera])
+
+  useEffect(() => {
+    if (cam && camBubbleVideo.current && camStream.current) {
+      camBubbleVideo.current.srcObject = camStream.current
+      camBubbleVideo.current.play().catch(() => {})
+    }
+  }, [cam])
+
+  const onBubblePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent) => {
+      const x = Math.max(0.05, Math.min(0.95, ev.clientX / Math.max(1, window.innerWidth)))
+      const y = Math.max(0.08, Math.min(0.92, ev.clientY / Math.max(1, window.innerHeight)))
+      camPosRef.current = { x, y }
+      setCamPos({ x, y })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   const stop = useCallback(() => {
+    window.clearInterval(drawTimer.current)
+    drawTimer.current = 0
     const r = recorder.current
     if (r && r.state !== 'inactive') {
       r.stop()
       r.stream.getTracks().forEach((t) => t.stop())
     }
+    screenStream.current?.getTracks().forEach((t) => t.stop())
+    screenStream.current = null
     micStream.current?.getTracks().forEach((t) => t.stop())
     micStream.current = null
     window.clearInterval(timer.current)
@@ -89,8 +155,93 @@ export function Recorder({ user }: { user: User }) {
     } catch {
       return // the person closed the browser's own question: nothing to record
     }
+    screenStream.current = screen
     const all = new MediaStream()
-    screen.getVideoTracks().forEach((t) => all.addTrack(t))
+
+    // When the camera bubble is enabled, composite the screen + circular mirrored camera onto an
+    // offscreen canvas so the presenter bubble is baked into the video even when sharing another
+    // window or full screen.
+    if (cam && camStream.current && camStream.current.getVideoTracks().some((t) => t.readyState === 'live')) {
+      const screenVideo = document.createElement('video')
+      screenVideo.srcObject = screen
+      screenVideo.muted = true
+      screenVideo.playsInline = true
+      await screenVideo.play().catch(() => {})
+      if (screenVideo.videoWidth === 0) {
+        await new Promise<void>((resolve) => {
+          const onMeta = () => { screenVideo.removeEventListener('loadedmetadata', onMeta); resolve() }
+          screenVideo.addEventListener('loadedmetadata', onMeta)
+          window.setTimeout(resolve, 1000)
+        })
+      }
+      const camVideo = document.createElement('video')
+      camVideo.srcObject = camStream.current
+      camVideo.muted = true
+      camVideo.playsInline = true
+      await camVideo.play().catch(() => {})
+
+      const W = screenVideo.videoWidth || 1920
+      const H = screenVideo.videoHeight || 1080
+      const canvas = document.createElement('canvas')
+      canvas.width = W
+      canvas.height = H
+      const ctx = canvas.getContext('2d')
+
+      const draw = () => {
+        if (!ctx) return
+        if (screenVideo.readyState >= 2) {
+          ctx.drawImage(screenVideo, 0, 0, W, H)
+        }
+        if (camVideo.readyState >= 2 && camVideo.videoWidth > 0 && camVideo.videoHeight > 0) {
+          const radius = Math.round(Math.min(W, H) * 0.11)
+          const pad = radius + 16
+          const cx = Math.max(pad, Math.min(W - pad, Math.round(camPosRef.current.x * W)))
+          const cy = Math.max(pad, Math.min(H - pad, Math.round(camPosRef.current.y * H)))
+
+          // Soft drop shadow behind circle
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'
+          ctx.shadowBlur = 18
+          ctx.shadowOffsetY = 4
+          ctx.fillStyle = '#000'
+          ctx.fill()
+          ctx.restore()
+
+          // Clipped, center-cropped, horizontally mirrored camera image
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+          ctx.closePath()
+          ctx.clip()
+          const vw = camVideo.videoWidth
+          const vh = camVideo.videoHeight
+          const side = Math.min(vw, vh)
+          const sx = (vw - side) / 2
+          const sy = (vh - side) / 2
+          ctx.translate(cx, cy)
+          ctx.scale(-1, 1)
+          ctx.drawImage(camVideo, sx, sy, side, side, -radius, -radius, radius * 2, radius * 2)
+          ctx.restore()
+
+          // Clean white ring around the bubble
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
+          ctx.lineWidth = Math.max(2, Math.round(radius * 0.04))
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
+      draw()
+      drawTimer.current = window.setInterval(draw, 33)
+      const composed = canvas.captureStream(30)
+      composed.getVideoTracks().forEach((t) => all.addTrack(t))
+    } else {
+      screen.getVideoTracks().forEach((t) => all.addTrack(t))
+    }
     withMic.current = false
     if (mic) {
       try {
@@ -127,11 +278,12 @@ export function Recorder({ user }: { user: User }) {
     setElapsed(0)
     setRecording(true)
     timer.current = window.setInterval(() => setElapsed(Date.now() - started.current), 200)
-  }, [mic, stop])
+  }, [mic, cam, stop])
 
-  // Leaving Garnet (sign out) while recording: let go of the screen and the microphone.
+  // Leaving Garnet (sign out) while recording: let go of the screen, camera and microphone.
   useEffect(
     () => () => {
+      window.clearInterval(drawTimer.current)
       window.clearInterval(timer.current)
       const r = recorder.current
       if (r && r.state !== 'inactive') {
@@ -139,7 +291,9 @@ export function Recorder({ user }: { user: User }) {
         r.stop()
         r.stream.getTracks().forEach((t) => t.stop())
       }
+      screenStream.current?.getTracks().forEach((t) => t.stop())
       micStream.current?.getTracks().forEach((t) => t.stop())
+      camStream.current?.getTracks().forEach((t) => t.stop())
     },
     [],
   )
@@ -259,6 +413,21 @@ export function Recorder({ user }: { user: User }) {
           </svg>
         </button>
         <button
+          className={'ghost recmic' + (cam ? ' on' : '')}
+          type="button"
+          aria-pressed={cam}
+          disabled={recording}
+          aria-label="Record with camera bubble"
+          title={cam ? 'Camera on: drag the circle to move it' : 'Camera off: click to add a presenter camera circle'}
+          onClick={toggleCam}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <rect x="1.5" y="4" width="9" height="8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M10.5 6.8l4-2.1v6.6l-4-2.1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            {!cam && <path d="M2.2 2.2l11.6 11.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
+          </svg>
+        </button>
+        <button
           className={'ghost recbtn' + (recording ? ' on' : '')}
           type="button"
           title={recording ? 'Stop recording' : 'Record the screen'}
@@ -273,6 +442,17 @@ export function Recorder({ user }: { user: User }) {
           </span>
         )}
       </span>
+
+      {cam && !open && (
+        <div
+          className="recCamBubble"
+          style={{ left: `${camPos.x * 100}%`, top: `${camPos.y * 100}%` }}
+          title="Drag to move camera circle"
+          onPointerDown={onBubblePointerDown}
+        >
+          <video ref={camBubbleVideo} autoPlay muted playsInline />
+        </div>
+      )}
 
       {open && (
         <div className="veil" role="dialog" aria-modal="true" aria-labelledby="recTitle" onKeyDown={(e) => e.key === 'Escape' && close()}>
