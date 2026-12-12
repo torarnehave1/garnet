@@ -4,11 +4,13 @@ import type { KgNode, Row } from './types'
 // Per-World Node Outlook rules: how graphs (on the map) and inner nodes (zoomed in) look before
 // you click them. Distinct from viewRules.ts, which controls how a clicked node presents its content.
 //
-// Each World may hold one Vegvisr graph tagged #GARNET-OUTLOOK (or a global fallback without a
-// World). One node in that graph = one rule. Both Garnet's Rules panel and any MCP agent can read
-// and edit the exact same nodes.
+// Each World may hold one Vegvisr graph tagged #GARNET-OUTLOOK. When a World has none (or in the
+// "All Worlds" view), Garnet falls back to the vegr.ai World's #GARNET-OUTLOOK graph (or a
+// platform-shared one without a World) — never to another client World. One node in that graph =
+// one rule. Both Garnet's Rules panel and any MCP agent can read and edit the exact same nodes.
 
 export const OUTLOOK_TAG = 'GARNET-OUTLOOK'
+export const FALLBACK_OUTLOOK_WORLD = 'vegr.ai'
 
 export type RuleScope = 'graph' | 'node'
 export type RingStyle = 'none' | 'solid' | 'dashed'
@@ -217,7 +219,7 @@ export function mergeOutlookRules(custom: OutlookRule[]): OutlookRule[] {
   return merged
 }
 
-/** Find the #GARNET-OUTLOOK rules graph for the active World (or global fallback). */
+/** Find the #GARNET-OUTLOOK rules graph for the active World, falling back only to vegr.ai or platform-shared. */
 export function findOutlookGraph(rows: Row[], world: string): Row | null {
   const want = normTag(OUTLOOK_TAG)
   const candidates = rows.filter((r) => !r.virtual && r.tags.some((t) => normTag(t) === want))
@@ -226,7 +228,11 @@ export function findOutlookGraph(rows: Row[], world: string): Row | null {
     const exact = candidates.find((r) => r.world === world)
     if (exact) return exact
   }
-  return candidates.find((r) => !r.world) || candidates[0]
+  return (
+    candidates.find((r) => r.world === FALLBACK_OUTLOOK_WORLD) ||
+    candidates.find((r) => !r.world) ||
+    null
+  )
 }
 
 function cmpText(actual: string, op: MatchClause['op'], want: string): boolean {
