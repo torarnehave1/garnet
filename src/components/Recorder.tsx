@@ -37,6 +37,7 @@ export function Recorder({ user }: { user: User }) {
   const [recording, setRecording] = useState(false)
   const [mic, setMic] = useState(false)
   const [cam, setCam] = useState(false)
+  const [pipOpen, setPipOpen] = useState(false)
   const [camPos, setCamPos] = useState<{ x: number; y: number }>({ x: 0.08, y: 0.84 })
   const [elapsed, setElapsed] = useState(0)
   const [open, setOpen] = useState(false)
@@ -61,17 +62,77 @@ export function Recorder({ user }: { user: User }) {
   const micStream = useRef<MediaStream | null>(null)
   const camStream = useRef<MediaStream | null>(null)
   const camBubbleVideo = useRef<HTMLVideoElement | null>(null)
+  const pipWindow = useRef<Window | null>(null)
   const camPosRef = useRef<{ x: number; y: number }>({ x: 0.08, y: 0.84 })
   const drawTimer = useRef<number>(0)
   const timer = useRef<number>(0)
   const started = useRef(0)
   const withMic = useRef(false)
 
+  const closePip = useCallback(() => {
+    try {
+      pipWindow.current?.close()
+    } catch { /* already closed */ }
+    pipWindow.current = null
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch(() => {})
+    }
+    setPipOpen(false)
+  }, [])
+
   const stopCamera = useCallback(() => {
+    closePip()
     camStream.current?.getTracks().forEach((t) => t.stop())
     camStream.current = null
     setCam(false)
-  }, [])
+  }, [closePip])
+
+  const togglePip = useCallback(async () => {
+    if (pipOpen) {
+      closePip()
+      return
+    }
+    if (!camStream.current) return
+    const docPip = (window as unknown as { documentPictureInPicture?: { requestWindow: (opts: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture
+    if (docPip?.requestWindow) {
+      try {
+        const w = await docPip.requestWindow({ width: 190, height: 190 })
+        pipWindow.current = w
+        const style = w.document.createElement('style')
+        style.textContent =
+          'html,body{margin:0;padding:8px;width:100%;height:100%;box-sizing:border-box;background:#0b1220;display:grid;place-items:center;overflow:hidden}' +
+          'video{width:100%;height:100%;max-width:174px;max-height:174px;aspect-ratio:1/1;border-radius:50%;object-fit:cover;transform:scaleX(-1);border:3px solid rgba(255,255,255,.92);box-shadow:0 6px 20px rgba(0,0,0,.4);background:#000}'
+        w.document.head.appendChild(style)
+        const v = w.document.createElement('video')
+        v.srcObject = camStream.current
+        v.autoplay = true
+        v.muted = true
+        v.playsInline = true
+        w.document.body.appendChild(v)
+        v.play().catch(() => {})
+        w.addEventListener('pagehide', () => {
+          pipWindow.current = null
+          setPipOpen(false)
+        })
+        setPipOpen(true)
+        return
+      } catch {
+        /* fall through to standard Picture-in-Picture */
+      }
+    }
+    const videoEl = camBubbleVideo.current
+    if (videoEl && typeof videoEl.requestPictureInPicture === 'function') {
+      try {
+        await videoEl.requestPictureInPicture()
+        setPipOpen(true)
+        videoEl.addEventListener('leavepictureinpicture', () => setPipOpen(false), { once: true })
+      } catch {
+        setStartErr('Could not open floating camera window.')
+      }
+    } else {
+      setStartErr('Floating camera (Picture-in-Picture) is not supported in this browser.')
+    }
+  }, [pipOpen, closePip])
 
   const toggleCam = useCallback(async () => {
     setStartErr('')
@@ -294,6 +355,7 @@ export function Recorder({ user }: { user: User }) {
       screenStream.current?.getTracks().forEach((t) => t.stop())
       micStream.current?.getTracks().forEach((t) => t.stop())
       camStream.current?.getTracks().forEach((t) => t.stop())
+      try { pipWindow.current?.close() } catch { /* ignore */ }
     },
     [],
   )
@@ -451,6 +513,22 @@ export function Recorder({ user }: { user: User }) {
           onPointerDown={onBubblePointerDown}
         >
           <video ref={camBubbleVideo} autoPlay muted playsInline />
+          <button
+            type="button"
+            className={'recCamPip' + (pipOpen ? ' on' : '')}
+            title={pipOpen ? 'Close floating camera window' : 'Float camera over all tabs and apps (Picture-in-Picture)'}
+            aria-label={pipOpen ? 'Close floating camera window' : 'Float camera over all tabs and apps'}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              togglePip()
+            }}
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="11" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <rect x="7.5" y="7" width="5" height="4.2" rx="0.8" fill="currentColor" />
+            </svg>
+          </button>
         </div>
       )}
 
