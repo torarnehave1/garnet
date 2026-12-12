@@ -11,9 +11,11 @@ const BACKUP_KEY = 'garnet_original_user'
 
 interface AdminUser {
   email: string
+  userId?: string
   role: string | null
   displayName: string | null
   isSystemOwner: boolean
+  worlds?: string[]
 }
 
 export function isImpersonating(): boolean {
@@ -46,13 +48,20 @@ export function ImpersonationBar({ user }: { user: User }) {
   const [err, setErr] = useState('')
 
   // Only a System Owner gets the list; anyone else gets 403 and sees nothing.
+  // Matches VEGR AI chat: ?worlds=1 returns each user's Worlds so we list World members prefixed by World.
   useEffect(() => {
     if (impersonating || !user.token) return
     let live = true
-    fetch(`${API}/admin/users`, { headers: { 'X-API-Token': user.token } })
+    fetch(`${API}/admin/users?worlds=1`, { headers: { 'X-API-Token': user.token } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (live && d?.success) setUsers((d.users || []).filter((u: AdminUser) => u.email !== user.email))
+        if (live && d?.success) {
+          setUsers(
+            (d.users || []).filter(
+              (u: AdminUser) => u.email !== user.email && (!u.worlds || u.worlds.length > 0),
+            ),
+          )
+        }
       })
       .catch(() => {})
     return () => {
@@ -106,27 +115,26 @@ export function ImpersonationBar({ user }: { user: User }) {
 
   return open ? (
     <div className="loginAs">
-      <input
-        list="garnet-users"
-        placeholder="Login as… (email)"
-        aria-label="Login as user"
+      <select
         value={pick}
         autoFocus
+        aria-label="Choose user"
         onChange={(e) => setPick(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') go()
+          if (e.key === 'Enter' && pick.trim()) go()
           if (e.key === 'Escape') setOpen(false)
         }}
-      />
-      <datalist id="garnet-users">
+      >
+        <option value="">Choose a user …</option>
         {users.map((u) => (
           <option key={u.email} value={u.email}>
-            {(u.displayName ? u.displayName + ' · ' : '') + (u.role || 'no role') + (u.isSystemOwner ? ' ★' : '')}
+            {u.worlds?.length ? `${u.worlds.join(', ')} — ` : ''}
+            {u.email} ({u.role || 'no role'}){u.isSystemOwner ? ' ★' : ''}
           </option>
         ))}
-      </datalist>
+      </select>
       <button type="button" disabled={!pick.trim() || busy} onClick={go}>
-        {busy ? 'Switching…' : 'Go'}
+        {busy ? 'Switching…' : 'Log in'}
       </button>
       <button type="button" className="ghost" onClick={() => setOpen(false)}>
         Cancel

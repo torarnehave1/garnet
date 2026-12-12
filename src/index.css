@@ -71,7 +71,9 @@ h1 { font-family: var(--display); font-weight: 600; font-size: clamp(20px, 3.4vw
 .impersonating button { min-width: 0; padding: 4px 12px; background: #1a1205; color: #f8d58a; font-size: 12px; }
 .authbar:has(.impersonating) { background: transparent; border: 0; padding: 0; }
 .loginAs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.loginAs input { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; width: 220px; max-width: 50vw; }
+.loginAs input, .loginAs select { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; max-width: 55vw; }
+.loginAs input { width: 220px; }
+.loginAs select { max-width: 340px; }
 .loginAs button { min-width: 0; padding: 4px 12px; }
 .loginAsErr { color: var(--danger); font-size: 12px; flex-basis: 100%; text-align: right; }
 .authbar .who { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }

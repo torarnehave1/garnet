@@ -146,7 +146,9 @@ export interface RulesPanelProps {
 export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, onChanged }: RulesPanelProps) {
   const [tab, setTab] = useState<'outlook' | 'presentation'>('outlook')
   const [draft, setDraft] = useState<DraftRule | null>(null)
+  const [saveTarget, setSaveTarget] = useState<'local' | 'fallback'>('local')
   const [confirmSave, setConfirmSave] = useState(false)
+  const [confirmLocal, setConfirmLocal] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<OutlookRule | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -154,20 +156,27 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
   if (!open) return null
 
   const activeWorld = world && world !== '*' && world !== '__shared__' ? world : ''
-  const targetTitle = outlookGraph ? outlookGraph.title : `Garnet – outlook${activeWorld ? ` (${activeWorld})` : ''}`
+  const isFallback = Boolean(activeWorld && outlookGraph && outlookGraph.world !== activeWorld)
+  const localTitle = `Garnet – outlook${activeWorld ? ` (${activeWorld})` : ''}`
+  const willCreateLocal = !outlookGraph || (isFallback && saveTarget === 'local' && !draft?.id)
+  const targetTitle = willCreateLocal ? localTitle : outlookGraph.title
   const viewRules = currentViewRules()
 
   function startNew() {
     setErr('')
     setConfirmSave(false)
+    setConfirmLocal(false)
     setConfirmDelete(null)
+    setSaveTarget(isFallback ? 'local' : 'fallback')
     setDraft({ ...EMPTY_DRAFT })
   }
 
   function startEdit(r: OutlookRule) {
     setErr('')
     setConfirmSave(false)
+    setConfirmLocal(false)
     setConfirmDelete(null)
+    setSaveTarget(isFallback && r.builtin ? 'local' : 'fallback')
     setDraft({
       id: r.builtin ? null : r.id,
       name: r.name,
@@ -214,9 +223,9 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
       }
       const info = formatOutlookRule(ruleObj)
 
-      if (!outlookGraph) {
+      if (willCreateLocal) {
         await createGraph(user, {
-          title: targetTitle,
+          title: localTitle,
           description: 'Per-World Node Outlook rules for Garnet. Edit via Garnet Rules panel or Vegvisr MCP.',
           metaArea: `#${OUTLOOK_TAG}`,
           ...(activeWorld ? { world: activeWorld } : {}),
@@ -234,7 +243,7 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
             },
           ],
         })
-      } else {
+      } else if (outlookGraph) {
         const fresh = await loadGraphFresh(user, outlookGraph.id)
         const ver = fresh.metadata?.version
         if (draft.id) {
@@ -251,6 +260,44 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
       }
       setDraft(null)
       setConfirmSave(false)
+      onChanged()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function createLocalGraph(copyFallback: boolean) {
+    if (!activeWorld) return
+    setBusy(true)
+    setErr('')
+    try {
+      const copiedNodes = copyFallback
+        ? rules
+            .filter((r) => !r.builtin)
+            .map((r) => ({
+              label: r.name,
+              type: 'fulltext',
+              info: formatOutlookRule(r),
+              color: r.ringColor || '#2dd4bf',
+            }))
+        : []
+      await createGraph(user, {
+        title: localTitle,
+        description: 'Per-World Node Outlook rules for Garnet. Edit via Garnet Rules panel or Vegvisr MCP.',
+        metaArea: `#${OUTLOOK_TAG}`,
+        world: activeWorld,
+        nodes: [
+          {
+            label: 'About Node Outlook Rules',
+            type: 'fulltext',
+            info: 'Each rule node in this graph defines how matching graphs or inner nodes look on the Garnet canvas (Ring, Shape, Fill, Legend). Edit in Garnet or via MCP.',
+          },
+          ...copiedNodes,
+        ],
+      })
+      setConfirmLocal(false)
       onChanged()
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -308,16 +355,58 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
                   {outlookGraph.title}
                 </a>{' '}
                 <code className="rules-id">{outlookGraph.id.slice(0, 8)}…</code>
+                {isFallback && (
+                  <>
+                    {' '}
+                    <span className="rule-badge">fallback</span>
+                  </>
+                )}
               </span>
             ) : (
               <span>Using built-in defaults (no <code>#{OUTLOOK_TAG}</code> graph yet{activeWorld ? ` in ${activeWorld}` : ''}).</span>
             )}
             {!draft && (
-              <button type="button" onClick={startNew}>
-                + Add rule
-              </button>
+              <div className="rules-actions">
+                {isFallback && !confirmLocal && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      setConfirmLocal(true)
+                      setConfirmDelete(null)
+                      setErr('')
+                    }}
+                  >
+                    Create local rules
+                  </button>
+                )}
+                <button type="button" onClick={startNew}>
+                  + Add rule
+                </button>
+              </div>
             )}
           </div>
+
+          {confirmLocal && isFallback && !draft && (
+            <div className="rules-confirm">
+              <p>
+                Create local <code>#{OUTLOOK_TAG}</code> graph &ldquo;{localTitle}&rdquo; in <strong>{activeWorld}</strong> so this World uses its own rules instead of the fallback?
+              </p>
+              <div className="rules-actions">
+                <button type="button" disabled={busy} onClick={() => createLocalGraph(false)}>
+                  {busy ? 'Creating…' : 'Start empty (defaults only)'}
+                </button>
+                {rules.some((r) => !r.builtin) && (
+                  <button type="button" className="ghost" disabled={busy} onClick={() => createLocalGraph(true)}>
+                    {busy ? 'Creating…' : 'Copy fallback rules'}
+                  </button>
+                )}
+                <button type="button" className="ghost" disabled={busy} onClick={() => setConfirmLocal(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           {err && <div className="rules-err">{err}</div>}
 
@@ -351,6 +440,15 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
                   </button>
                 ))}
               </div>
+              {isFallback && !draft.id && outlookGraph && (
+                <label>
+                  Save to
+                  <select value={saveTarget} onChange={(e) => setSaveTarget(e.target.value as 'local' | 'fallback')}>
+                    <option value="local">New local graph: {localTitle}</option>
+                    <option value="fallback">Fallback graph: {outlookGraph.title}</option>
+                  </select>
+                </label>
+              )}
               <label>
                 Name (legend)
                 <input value={draft.name} placeholder="e.g. Published SEO" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
@@ -437,9 +535,9 @@ export function RulesPanel({ open, user, world, outlookGraph, rules, onClose, on
               {confirmSave ? (
                 <div className="rules-confirm">
                   <p>
-                    {outlookGraph
-                      ? `Write rule "${draft.name}" to Vegvisr graph "${targetTitle}"?`
-                      : `Create Vegvisr graph "${targetTitle}" (#${OUTLOOK_TAG}) with rule "${draft.name}"?`}
+                    {willCreateLocal
+                      ? `Create Vegvisr graph "${targetTitle}" (#${OUTLOOK_TAG}) with rule "${draft.name}"?`
+                      : `Write rule "${draft.name}" to Vegvisr graph "${targetTitle}"?`}
                   </p>
                   <div className="rules-actions">
                     <button type="button" disabled={busy} onClick={saveDraft}>
