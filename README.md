@@ -1,50 +1,56 @@
 # Garnet
 
-**Your knowledge as one living map.** Garnet shows a World's **knowledge universe**: all its knowledge graphs as one growing network: graphs, meta areas, the nodes inside each graph, and how it all grows over time.
+**Your knowledge universe as one living map.** Garnet shows a World's knowledge universe: all its knowledge graphs, their nodes and the links between them, as one growing network.
 
 *"De som bøter garnet"*: it is not the people who made the net who matter most, but the people who mend it.
 
 Open it at **[garnet.vegr.ai](https://garnet.vegr.ai)**. Garnet is part of [VEGR.AI](https://vegr.ai).
 
+> A *knowledge graph* is one graph. The *knowledge universe* is the larger picture: all graphs, their nodes and the links between them. Each World has its own.
+
 ---
 
-## What you can do
+## Explore your knowledge universe
 
-### Explore your knowledge
-- See all your graphs as a network, grouped by meta area and World.
-- Zoom in to see the nodes inside a graph. When a graph has a header image, it appears inside the graph as you zoom in.
-- Filter by meta area, node type, or the dates a graph was created or updated.
-- Search the map for a whole word. Garnet looks through the graphs you are viewing and keeps the ones that contain it. Graphs you found by searching get a fading mark.
-- Mark a node as interesting from the right-click menu. It ripples on the map in its own colour until you remove the mark. The mark is kept in your browser, not written to the graph.
-- See flows and tasks as columns. Open tasks are red, finished tasks are green.
-- Show a crowded graph as cards, in columns by month.
-- Follow growth over time on a timeline of new graphs and nodes per month.
+- **Three levels in one map:** graphs as circles gathered round their meta areas, Worlds (real and Virtual), and the nodes inside each graph.
+- **Links:** switch on meta-area links and semantic links (graphs that share an uncommon title word).
+- **Nodes:** choose a meta area or a node type and the nodes appear, each with its own icon. Choose a node type alone to see those nodes across all graphs.
+- **Zoom in:** a graph's header image appears inside its circle; a course shows its card image.
+- **Columns:** flows, course steps and tasks stand beside their graph. Open tasks are red, finished tasks green.
+- **Play growth:** watch the universe build itself graph by graph, in the order they were made. Choose the speed and the year to start from. A growth curve shows new graphs and nodes per month.
+- **Filters:** my graphs or everything I can see; World, meta areas, node type, year, created and updated date ranges, and status (live on a domain, SEO page, published, private).
+- **Text search:** a whole word, or `*` for part of one (`puls*`), with "did you mean" for misspellings. Found nodes get a ring.
+- **Keep and share a view:** Garnet remembers where you were. Save views under a name, or copy a link that opens the same view for someone else.
+- **Cards:** show a crowded graph as cards in columns by month.
 
-### See what is alive
-- **Pulse layer:** graphs that changed recently beat on the map. The pulse bar explains it in words and shows the three most active graphs.
-- **Node pulse:** a node updated today pulses on its own, not just its graph.
+## Pulse: see where life is
 
-### Open each kind of content the right way
-- Click a node and it opens where it belongs: in the panel on the right, in a full window (diagrams get zoom and pan), or as a card.
-- YouTube videos, album videos and audio play in the right-hand panel.
-- Mermaid diagrams open in a full window with zoom.
-- Each node type has its own icon.
+- **The pulse layer** shows the week's changes per graph in four ways: **Colour**, **Version** (V. + number), **Beat** (a heartbeat, faster for more changes) and **Ripple** (rings in water).
+- **The pulse bar** says it in words and shows the three most active graphs.
+- **Node pulse:** with an "Updated from … to" range set, each changed node pulses on its own.
+- **Search trace:** graphs a search found keep a colour that fades over the days.
+- **Interest mark:** mark a node as interesting and it ripples in its own colour, so you can find your way back to a focus area. Kept in your browser; it does not change the graph.
 
-### Tell stories in time
-- **History lines:** events placed on a time axis that adjusts to the span, from centuries down to hours.
-- **Project timelines:** sections, dated events and milestones drawn in the map.
-- **Milestone plans (PSO):** person, system and organisation result paths from "agreement made" to "delivered according to the agreement", following the dependencies.
+## Each kind of content opens the right way
 
-### Model organisations
-- **Virtual Worlds:** describe a World that does not exist yet, such as an association and its members, and see it on the map. Members can be sized by their numbers.
+- A click opens a node in the right-hand panel, in a full window, or on the card, as the graph "Garnet – visningsregler" decides.
+- Your own node types are shown by their approved renderer, the same engine as Knowledge Editor, running safely in an isolated frame.
+- Videos (YouTube, album, course steps) and audio play in the panel. Mermaid diagrams open in a full window with zoom and pan.
+- A flow graph opens its flow on the right: click a step to see its inputs, tool, model, instructions and output.
+- A published graph with a live SEO page gets an SEO badge and a share bar.
 
-### Work with the map
-- A chat panel on the left that knows what you have chosen on the map.
-- Speak instead of typing. Your words appear live while you talk.
-- Rename or delete a graph, add a header image, or add a meta area from the right-click menu.
-- Add or remove a meta area on many graphs at once.
-- Screen recorder with microphone and a presenter camera bubble.
-- Garnet remembers where you were, so you can come back to the same view.
+## Stories in time
+
+- **History lines:** events on a time axis that adjusts from centuries down to hours, one coloured row per lane.
+- **Project timelines:** section bands, date boxes, events and milestones, foldable month by month.
+- **Milestone plans (PSO):** P, S and O lanes from "Avtale inngått" to "Levert i henhold til avtale", ordered by dependencies.
+- **Success stories:** collect the success-story nodes from the graphs shown, filter by KPI score, copy as Markdown or save as a new graph.
+
+## Virtual Worlds: see how an organisation works
+
+- Describe an organisation that is not built yet, with its people, systems and resources, in a knowledge graph.
+- Members are drawn as circles, sized by simulated numbers, and gathered by region.
+- Ties between members (exchanges a week) are drawn as lines with a travelling pulse. Shift-click two members to see what ties them.
 
 ---
 
@@ -54,19 +60,21 @@ Every World owner can give their knowledge universe its own look, and it is all 
 
 | Layer | Graph | What it decides |
 |---|---|---|
-| **Outlook rules** | `#GARNET-OUTLOOK`, one per World | How graphs and nodes look on the map before anyone clicks: shape (circle, square, diamond, triangle, oval, star, hexagon), fill colour, and ring colour, style and width. A rule can match on status, node type, meta area, World, what is shared, title or label. Each rule adds a line to the map's legend. |
-| **View rules** | "Garnet – visningsregler" | Where a clicked node opens: in the panel on the right, in a full window, or as a card. |
-| **Brand** | `#BRAND-<host>` | Garnet's look and sign-in text for each World's address. |
+| **Outlook rules** | `#GARNET-OUTLOOK`, one per World | How graphs and nodes look before anyone clicks: shape (circle, square, diamond, triangle, oval, star, hexagon), fill colour, and ring colour, style and width. Each rule adds a line to the legend. |
+| **View rules** | "Garnet – visningsregler" | Where a clicked node opens: right-hand panel, full window or card. |
+| **Brand** | `#BRAND-<host>` | Garnet's look and sign-in text, in Norwegian and English, for each World's address. |
 
-If a World has no outlook rules of its own, Garnet uses the shared VEGR.AI rules. It never uses another customer's rules.
-
-The rules can be edited in Garnet's Rules panel, or by any AI assistant connected to the VEGR.AI MCP server. Both work on the same nodes.
+- **The Rules panel** creates a World's outlook graph and adds, edits, switches off or removes rules, asking before every write.
+- **Match** graphs on status, SEO page, image, header, live, shared, node type, meta area, World or title, and nodes on type, task status or label.
+- **Quick fill:** Draft, Has YouTube, Shared, Course, Task node.
+- A World without its own rules falls back to the shared VEGR.AI rules, never to another customer's.
+- Any AI assistant connected to the VEGR.AI MCP server can edit the same rule nodes.
 
 ---
 
 ## Security in layers
 
-You decide exactly how far your knowledge reaches. Nothing is open unless a role or a grant opens it.
+You decide exactly how far your knowledge reaches. Nothing is open unless a role, a share or a grant opens it.
 
 **Who has access**
 - **System Owner:** runs the platform and reaches every World.
@@ -83,12 +91,13 @@ You decide exactly how far your knowledge reaches. Nothing is open unless a role
 1. One graph
 2. A chosen set of graphs
 3. A meta area. This keeps up with the content: new graphs with that tag are shared automatically.
-4. A whole World, delegated to a named person (30 days by default)
+4. A whole World, delegated to a named person
 
 - A grant goes to another World or to a named person.
-- Permission: read, write, or manage. Manage means running the World, and only comes with a whole-World grant.
-- Recordings and audio stay blocked unless the grant includes them.
-- Revoking works at once, and expiry is checked every time. Every grant records who gave it and when; revoked grants stay in the history.
+- **Permission:** read, write, or manage. Manage means running the World, and only comes with a whole-World grant.
+- **Expiry:** 7, 30 or 90 days, or until revoked. A whole-World grant always expires (30 days by default).
+- **Recordings:** audio stays blocked unless the grant turns playback on.
+- **Record:** revoking works at once, and expiry is checked every time. Every grant records who gave it and when; revoked grants stay in the history.
 
 **In the knowledge universe**
 - Signed out, Garnet shows only published graphs.
@@ -96,6 +105,18 @@ You decide exactly how far your knowledge reaches. Nothing is open unless a role
 - Nothing changes by itself: every change names the graph and waits for your yes. The chat pauses before any tool that changes something.
 
 ---
+
+## Working with the universe
+
+- **Chat beside the map,** on the VEGR.AI MCP server, as you. The server picks the model.
+  - Each question carries what the map shows, so you can go back to that view later.
+  - Graphs an answer changed get **Show on the map**.
+  - You can add images, PDFs, text and audio, or dictate live.
+  - History is saved, and you can copy the whole log.
+- **Right-click** a graph or node to rename it, add a meta area, delete it (trash for 30 days, with Undo), show only this graph, show as cards, fold timeline months, mark as interesting, share with a World, or move it to a World (Superadmin).
+- **Bulk tag:** add or remove one meta area on every graph shown, after a yes.
+- **Screen recorder:** record with microphone and a presenter camera bubble, which can float over other apps. Download the recording or save it to a photo album.
+- Works from a saved copy when VEGR.AI cannot be reached. The version label shows the deployed commit.
 
 ## Sign in
 
@@ -105,7 +126,7 @@ Use the bar at the top right. You get a sign-in link by email, in Norwegian or E
 
 ## For developers
 
-React 19, TypeScript, Vite, a d3-force canvas engine. Data comes from the VEGR.AI MCP server (knowledge.vegvisr.org) as the signed-in person.
+React 19, TypeScript, Vite, and a d3-force canvas engine (`src/engine/Engine.ts`). Every read and write goes through the VEGR.AI MCP server (knowledge.vegvisr.org) as the signed-in person; the chat runs on its `/mcp/chat`.
 
 ```bash
 npm install
