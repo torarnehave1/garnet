@@ -72,9 +72,14 @@ You decide exactly how far your knowledge reaches. Nothing is open unless a role
 - **System Owner:** runs the platform and reaches every World.
 - **World owner** (the World's founder or account holder): the only one who can give, change or revoke access. Access that was given cannot be passed on.
 - **World members** (people carrying the World's tag): work in the World's graphs together.
-- **Everyone else:** only through a grant.
+- **Everyone else:** only through a share or a grant.
 
-**Grants, at four levels**
+**Share a graph with another World** (right-click, Share with World…)
+- Every member of the other World can reach the graph: read only, or read and write. Stop sharing at any time.
+- The graph stays where it is: not moved, not copied, same links.
+- Only people who reach the graph in its own World can share it. Someone who got it through a share cannot pass it on.
+
+**Grants, at four levels** (the Grants panel)
 1. One graph
 2. A chosen set of graphs
 3. A meta area. This keeps up with the content: new graphs with that tag are shared automatically.
