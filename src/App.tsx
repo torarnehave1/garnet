@@ -183,7 +183,7 @@ function why(e: unknown): string {
   if (err?.status === 401) return 'Your login is no longer valid. Sign in again and try once more.'
   if (err?.code === 'INSUFFICIENT_SCOPE' || /INSUFFICIENT_SCOPE|graph:delete/.test(msg))
     return 'Your VEGR.AI connection is not allowed to do this. Deleting needs the "delete graphs" permission on your Claude connection to KG Manager.'
-  if (err?.code === 'FORBIDDEN_GRAPH') return 'Only the person who created this graph (or a Superadmin) can do that.'
+  if (err?.code === 'FORBIDDEN_GRAPH') return 'You do not have access to change this graph. Access comes from the World owner, through membership of the World or a grant.'
   if (err?.code === 'VERSION_CONFLICT') return 'The graph was changed a moment ago. Try again.'
   if (err?.code === 'GRAPH_NOT_FOUND' || err?.code === 'NOT_FOUND') return 'VEGR.AI could not find it. It may already be gone; press Refresh.'
   if (/live page/.test(msg)) return 'This graph serves a live page, so it was not deleted. Take the page down first.'
