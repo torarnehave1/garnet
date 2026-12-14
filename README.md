@@ -1,6 +1,6 @@
 # Garnet
 
-**Your knowledge as one living map.** Garnet shows the knowledge graphs of a VEGR.AI World as one growing network: graphs, meta areas, the nodes inside each graph, and how it all grows over time.
+**Your knowledge as one living map.** Garnet shows a World's **knowledge universe**: all its knowledge graphs as one growing network: graphs, meta areas, the nodes inside each graph, and how it all grows over time.
 
 *"De som bøter garnet"*: it is not the people who made the net who matter most, but the people who mend it.
 
@@ -66,16 +66,29 @@ The rules can be edited in Garnet's Rules panel, or by any AI assistant connecte
 
 ## Security in layers
 
-You decide exactly how far your knowledge reaches.
+You decide exactly how far your knowledge reaches. Nothing is open unless a role or a grant opens it.
 
-- **Private or published:** signed out, Garnet shows only published graphs. Signed in, you see your own graphs and what has been shared with you.
-- **Granular World sharing:** share one graph, a chosen set of graphs, a whole meta area or an entire World. Meta-area sharing keeps up with the content, so new graphs with that tag are shared automatically.
-- **To whom:** another World, or a single person.
-- **How much:** read, write or manage.
-- **Accountable:** every grant records who gave it and when, and it can be revoked. Revoked grants stay in the history.
-- **Ownership:** only the person who created a graph, or a Superadmin, can change it. Moving a graph between Worlds is for Superadmins only.
-- **Shared Worlds are visible:** a small square beside a graph for each World it is shared with. An outlined square means that World may read; a filled square means it may also change the graph.
-- **Nothing changes by itself:** every change names the graph and waits for your yes. The chat pauses before any tool that changes something.
+**Who has access**
+- **System Owner:** runs the platform and reaches every World.
+- **World owner** (the World's founder or account holder): the only one who can give, change or revoke access. Access that was given cannot be passed on.
+- **World members** (people carrying the World's tag): work in the World's graphs together.
+- **Everyone else:** only through a grant.
+
+**Grants, at four levels**
+1. One graph
+2. A chosen set of graphs
+3. A meta area. This keeps up with the content: new graphs with that tag are shared automatically.
+4. A whole World, delegated to a named person (30 days by default)
+
+- A grant goes to another World or to a named person.
+- Permission: read, write, or manage. Manage means running the World, and only comes with a whole-World grant.
+- Recordings and audio stay blocked unless the grant includes them.
+- Revoking works at once, and expiry is checked every time. Every grant records who gave it and when; revoked grants stay in the history.
+
+**In the knowledge universe**
+- Signed out, Garnet shows only published graphs.
+- A small square beside a graph for each World it is shared with. An outlined square means that World may read; a filled square means it may also change the graph.
+- Nothing changes by itself: every change names the graph and waits for your yes. The chat pauses before any tool that changes something.
 
 ---
 
