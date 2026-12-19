@@ -60,6 +60,7 @@ export function Recorder({ user }: { user: User }) {
   const blob = useRef<Blob | null>(null)
   const screenStream = useRef<MediaStream | null>(null)
   const micStream = useRef<MediaStream | null>(null)
+  const audioCtx = useRef<AudioContext | null>(null)
   const camStream = useRef<MediaStream | null>(null)
   const camBubbleVideo = useRef<HTMLVideoElement | null>(null)
   const pipWindow = useRef<Window | null>(null)
@@ -67,7 +68,7 @@ export function Recorder({ user }: { user: User }) {
   const drawTimer = useRef<number>(0)
   const timer = useRef<number>(0)
   const started = useRef(0)
-  const withMic = useRef(false)
+  const hasSound = useRef(false)
 
   const closePip = useCallback(() => {
     try {
@@ -195,6 +196,10 @@ export function Recorder({ user }: { user: User }) {
     screenStream.current = null
     micStream.current?.getTracks().forEach((t) => t.stop())
     micStream.current = null
+    if (audioCtx.current) {
+      audioCtx.current.close().catch(() => {})
+      audioCtx.current = null
+    }
     window.clearInterval(timer.current)
     setRecording(false)
   }, [])
@@ -208,9 +213,10 @@ export function Recorder({ user }: { user: User }) {
     let screen: MediaStream
     try {
       // The browser asks what to share: the tab, a window or the whole screen.
+      // Request audio so tab/system audio (e.g. AI voice replies) can be captured alongside the mic.
       screen = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
-        audio: false,
+        audio: true,
         selfBrowserSurface: 'include',
       } as DisplayMediaStreamOptions)
     } catch {
@@ -303,16 +309,41 @@ export function Recorder({ user }: { user: User }) {
     } else {
       screen.getVideoTracks().forEach((t) => all.addTrack(t))
     }
-    withMic.current = false
+    const displayAudioTracks = screen.getAudioTracks()
+    let micAudioTracks: MediaStreamTrack[] = []
     if (mic) {
       try {
         const voice = await navigator.mediaDevices.getUserMedia({ audio: true })
         micStream.current = voice
-        voice.getAudioTracks().forEach((t) => all.addTrack(t))
-        withMic.current = true
+        micAudioTracks = voice.getAudioTracks()
       } catch {
-        /* no microphone, or not allowed: record without sound */
+        /* no microphone, or not allowed: continue without mic */
       }
+    }
+
+    hasSound.current = displayAudioTracks.length > 0 || micAudioTracks.length > 0
+    if (displayAudioTracks.length > 0 && micAudioTracks.length > 0) {
+      try {
+        const ctx = new AudioContext()
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {})
+        }
+        const dest = ctx.createMediaStreamDestination()
+        const displaySrc = ctx.createMediaStreamSource(new MediaStream(displayAudioTracks))
+        const micSrc = ctx.createMediaStreamSource(new MediaStream(micAudioTracks))
+        displaySrc.connect(dest)
+        micSrc.connect(dest)
+        audioCtx.current = ctx
+        dest.stream.getAudioTracks().forEach((t) => all.addTrack(t))
+      } catch {
+        // Fallback: attach available tracks directly if AudioContext fails.
+        displayAudioTracks.forEach((t) => all.addTrack(t))
+        micAudioTracks.forEach((t) => all.addTrack(t))
+      }
+    } else if (displayAudioTracks.length > 0) {
+      displayAudioTracks.forEach((t) => all.addTrack(t))
+    } else if (micAudioTracks.length > 0) {
+      micAudioTracks.forEach((t) => all.addTrack(t))
     }
     const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm'
     const r = new MediaRecorder(all, { mimeType })
@@ -324,7 +355,7 @@ export function Recorder({ user }: { user: User }) {
       blob.current = new Blob(chunks.current, { type: chunks.current[0]?.type || 'video/webm' })
       setElapsed(Date.now() - started.current)
       setSize(megabytes(blob.current))
-      setSound(withMic.current)
+      setSound(hasSound.current)
       setPreview(URL.createObjectURL(blob.current))
       setStatus('')
       setFailed(false)
@@ -354,6 +385,10 @@ export function Recorder({ user }: { user: User }) {
       }
       screenStream.current?.getTracks().forEach((t) => t.stop())
       micStream.current?.getTracks().forEach((t) => t.stop())
+      if (audioCtx.current) {
+        audioCtx.current.close().catch(() => {})
+        audioCtx.current = null
+      }
       camStream.current?.getTracks().forEach((t) => t.stop())
       try { pipWindow.current?.close() } catch { /* ignore */ }
     },
@@ -539,7 +574,7 @@ export function Recorder({ user }: { user: User }) {
             <p>
               {clock(elapsed)} · {size} MB
             </p>
-            {/* Without the microphone there is no sound to play. */}
+            {/* Without mic or shared system/tab audio there is no sound to play. */}
             <video className="recvideo" src={preview} controls muted={!sound} />
             <label className="reclabel" htmlFor="recAlbum">
               Save to album
