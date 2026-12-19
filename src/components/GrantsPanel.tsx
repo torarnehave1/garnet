@@ -145,7 +145,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
       return
     }
     if (!effectiveGrantee) {
-      setErr(granteeType === 'world' ? 'Choose a recipient World.' : 'Enter the recipient Superadmin email.')
+      setErr(granteeType === 'world' ? 'Choose a recipient World.' : 'Enter the email of the person who gets access.')
       return
     }
     let scopeValue: string | string[] = '*'
@@ -220,7 +220,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
       </div>
       <div className="rules-body">
         <p className="rules-sub">
-          Explicit, revocable sharing across four levels (single graph, selected graphs, dynamic meta area, or full World delegation to a named Superadmin). Audio/recording playback stays blocked unless opted in.
+          Explicit, revocable sharing across four levels (single graph, selected graphs, dynamic meta area, or full World delegation to a named person). Audio/recording playback stays blocked unless opted in.
         </p>
 
         <div className="rules-meta">
@@ -358,7 +358,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
                   }}
                 >
                   {scopeType !== 'world' && <option value="world">Another World</option>}
-                  <option value="user">Named Superadmin (email)</option>
+                  <option value="user">Named person (email)</option>
                 </select>
               </label>
               {granteeType === 'world' ? (
@@ -374,7 +374,7 @@ export function GrantsPanel({ open, user, worlds, activeWorld, rows, onClose, on
                 </label>
               ) : (
                 <label>
-                  Superadmin email
+                  Email of the person
                   <input type="text" value={granteeEmail} placeholder="name@example.com" onChange={(e) => setGranteeEmail(e.target.value)} />
                 </label>
               )}

@@ -164,7 +164,7 @@ export function BulkTag({
               : mode === 'add'
                 ? `${tag} will be added to ${touches} graph${touches === 1 ? '' : 's'}${have ? ` (${have} already have it)` : ''}.`
                 : `${tag} will be taken off ${touches} graph${touches === 1 ? '' : 's'}. Their other meta areas stay.`}{' '}
-          {tag && touches > 0 && 'Each graph gets a new version. Only graphs you own (or all, as Superadmin) can be changed.'}
+          {tag && touches > 0 && 'Each graph gets a new version. Only graphs you have write access to can be changed.'}
         </p>
         {busy && (
           <p className="muted">
