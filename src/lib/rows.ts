@@ -59,10 +59,12 @@ export interface Option {
 // (owner's words 2026-11-19: "I have shared a graph to another world. Of course it should be
 // shown there"). `sharedWith` is what the owner's index carries; `sharedVia` is what a member of
 // the receiving World gets, so both are read.
+const worldBucket = (w: string) => (w === PLATFORM_WORLD ? '' : w)
+
 export function worldsOf(r: Row): string[] {
   const seen = new Set<string>([r.world || ''])
-  if (r.sharedVia) seen.add(r.sharedVia)
-  r.sharedWith?.forEach((s) => s.world && seen.add(s.world))
+  if (r.sharedVia) seen.add(worldBucket(r.sharedVia))
+  r.sharedWith?.forEach((s) => s.world && seen.add(worldBucket(s.world)))
   return Array.from(seen)
 }
 

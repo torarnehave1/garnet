@@ -42,6 +42,7 @@ import {
   DEFAULT_FILTERS,
   monthOf,
   normTag,
+  PLATFORM_WORLD,
   SHARED,
   parseTags,
   shownRows,
@@ -981,29 +982,33 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       },
     })
   }
-  // Share a World's graph with another World: its members may read it, or read and change it. The graph
-  // stays where it is. One choice per action, so the dialog names exactly what will change.
+  // Share a World's graph with another World (or back to Vegvisr.org Plattform): its members may
+  // read it, or read and change it. The graph stays where it is.
   function askShare(g: GraphItem) {
     setMenu(null)
     const row = rowsRef.current.find((r) => r.id === g.id)
     const now = row?.sharedWith || []
     const how = (m: string) => (m === 'write' ? 'read and write' : 'read only')
-    const others = worlds.filter((w) => w !== g.world)
+    const displayWorld = (w: string) => (w === PLATFORM_WORLD ? `${SHARED} (${PLATFORM_WORLD})` : w)
+    const others = [
+      ...(g.world && g.world !== PLATFORM_WORLD ? [PLATFORM_WORLD] : []),
+      ...worlds.filter((w) => w !== g.world && w !== PLATFORM_WORLD),
+    ]
     const choices = [
       ...others.flatMap((w) => [
-        { value: `share|${w}|read`, label: `Share with ${w} — read only` },
-        { value: `share|${w}|write`, label: `Share with ${w} — read and write` },
+        { value: `share|${w}|read`, label: `Share with ${displayWorld(w)} — read only` },
+        { value: `share|${w}|write`, label: `Share with ${displayWorld(w)} — read and write` },
       ]).filter((c) => {
         const [, w, m] = c.value.split('|')
         return !now.some((s) => s.world === w && s.mode === m)
       }),
-      ...now.map((s) => ({ value: `stop|${s.world}|`, label: `Stop sharing with ${s.world}` })),
+      ...now.map((s) => ({ value: `stop|${s.world}|`, label: `Stop sharing with ${displayWorld(s.world)}` })),
     ]
     setDialog({
       title: 'Share with World',
       text:
         `“${g.title}” stays in ${g.world}. ` +
-        (now.length ? `It is shared with ${now.map((s) => `${s.world} (${how(s.mode)})`).join(', ')}. ` : 'It is shared with no other World. ') +
+        (now.length ? `It is shared with ${now.map((s) => `${displayWorld(s.world)} (${how(s.mode)})`).join(', ')}. ` : 'It is shared with no other World. ') +
         'Choose what to change:',
       choices,
       ok: 'Apply',
@@ -1020,7 +1025,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         keep.current = true
         setRows(next)
         setDialog(null)
-        setNote(act === 'stop' ? `“${g.title}” is no longer shared with ${w}.` : `“${g.title}” is shared with ${w} (${how(m)}).`)
+        setNote(act === 'stop' ? `“${g.title}” is no longer shared with ${displayWorld(w)}.` : `“${g.title}” is shared with ${displayWorld(w)} (${how(m)}).`)
       },
     })
   }
@@ -1184,7 +1189,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           }}
           onDelete={() => askDelete(menu.g)}
           onMove={isSuperadmin(user) && worlds.some((w) => w !== menu.g.world) ? () => askMove(menu.g) : undefined}
-          onShare={menu.g.world && !menu.g.sharedVia && worlds.some((w) => w !== menu.g.world) ? () => askShare(menu.g) : undefined}
+          onShare={menu.g.world && !menu.g.sharedVia ? () => askShare(menu.g) : undefined}
         />
       )}
       {dialog && <Dialog spec={dialog} why={why} onClose={() => setDialog(null)} />}
