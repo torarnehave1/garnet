@@ -16,6 +16,7 @@ const RESERVE: Record<string, NodeView> = {
   'mermaid-diagram': 'full',
   'sanskrit-ord': 'right',
   'youtube-video': 'right',
+  'instagram-post': 'right',
   'album-video': 'right',
   'realtime-video': 'right',
   audio: 'right',
