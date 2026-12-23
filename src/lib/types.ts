@@ -42,6 +42,10 @@ export interface KgNode {
   info?: string
   // A media node's address (a youtube-video node: the video).
   path?: string | null
+  // An instagram-post node's sources; bibl[0] is read when path holds no Instagram address.
+  bibl?: unknown
+  // An instagram-post node's embed height, e.g. "640" (or "100%", which means the default).
+  imageHeight?: string | number | null
   metadata?: Record<string, unknown> & { status?: unknown }
   // When the node's content last changed, as the index gives it (the node's metadata.updatedAt).
   updatedAt?: string | null

@@ -22,6 +22,43 @@ export function youtubeId(node: Pick<KgNode, 'label' | 'path'>): string | null {
   return null
 }
 
+// instagram-post: the post, reel or IGTV address an Instagram node holds, as a canonical permalink
+// and its /embed/ URL. Both instagram.com/<kind>/<shortcode>/ and
+// instagram.com/<username>/<kind>/<shortcode>/ are read; query strings (?igsh=…) and fragments are
+// dropped, and "reels" is read as "reel". The address is looked for in path first, then in bibl[0],
+// then in the name (![INSTAGRAM src=URL] or a bare address), as Knowledge Editor does. null when
+// none of them holds an Instagram post.
+const INSTAGRAM_PERMALINK_RE = /instagram\.com\/(?:(?!(?:p|reel|reels|tv|embed)\/)[A-Za-z0-9._]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i
+const INSTAGRAM_DEFAULT_HEIGHT = 640
+
+function parseInstagram(raw: unknown): { permalink: string; embedUrl: string } | null {
+  const m = INSTAGRAM_PERMALINK_RE.exec(String(raw || '').trim())
+  if (!m) return null
+  const kind = m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase()
+  const permalink = 'https://www.instagram.com/' + kind + '/' + m[2] + '/'
+  return { permalink, embedUrl: permalink + 'embed/' }
+}
+
+export function instagramPost(node: Pick<KgNode, 'label' | 'path'> & { bibl?: unknown }): { permalink: string; embedUrl: string } | null {
+  const label = String(node.label || '')
+  const el = /!\[INSTAGRAM\s+([^\]]*)\]/i.exec(label)
+  const src = el ? /src=(\S+)/.exec(el[1])?.[1] : undefined
+  const bibl = Array.isArray(node.bibl) ? node.bibl[0] : undefined
+  for (const raw of [node.path, bibl, src, label]) {
+    const ig = parseInstagram(raw)
+    if (ig) return ig
+  }
+  return null
+}
+
+// The height of an Instagram embed in px: the node's imageHeight when it is a positive pixel
+// value ("640" or "640px"), else 640. imageHeight is "100%" on new nodes, which is no height here.
+export function instagramHeight(node: { imageHeight?: unknown }): number {
+  const hs = String(node.imageHeight ?? '')
+  const n = parseInt(hs, 10)
+  return /^\s*\d+\s*(px)?\s*$/i.test(hs) && n > 0 ? n : INSTAGRAM_DEFAULT_HEIGHT
+}
+
 // The address of the file an album-video node plays: its path, when that is an https address.
 // null otherwise, so nothing else is ever put into the player.
 export function albumVideoUrl(node: Pick<KgNode, 'path'>): string | null {
