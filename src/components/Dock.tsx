@@ -42,9 +42,11 @@ export interface DockProps {
   sinceOptions: Option[]
   typeOptions: Option[]
   tagLabel: string
+  catLabel: string
   hasFilters: boolean
   onResetFilters: () => void
   onTags: () => void
+  onCats: () => void
   onBulkTag: () => void
   presets: { id: string; name: string }[]
   activePresetId: string
@@ -100,6 +102,12 @@ export function Dock(p: DockProps) {
           Meta areas{' '}
           <button className="pick" type="button" aria-haspopup="dialog" onClick={p.onTags}>
             {p.tagLabel}
+          </button>
+        </span>
+        <span className="pickwrap">
+          Categories{' '}
+          <button className="pick" type="button" aria-haspopup="dialog" onClick={p.onCats}>
+            {p.catLabel}
           </button>
         </span>
         <Select id="since" label="Start year" value={f.since} options={p.sinceOptions} onChange={(v) => p.onFilter({ since: v })} />

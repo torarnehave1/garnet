@@ -18,7 +18,7 @@ Open it at **[garnet.vegr.ai](https://garnet.vegr.ai)**. Garnet is part of [VEGR
 - **Zoom in:** a graph's header image appears inside its circle; a course shows its card image.
 - **Columns:** flows, course steps and tasks stand beside their graph. Open tasks are red, finished tasks green.
 - **Play growth:** watch the universe build itself graph by graph, in the order they were made. Choose the speed and the year to start from. A growth curve shows new graphs and nodes per month.
-- **Filters:** my graphs or everything I can see; World, meta areas, node type, year, created and updated date ranges, and status (live on a domain, SEO page, published, private).
+- **Filters:** my graphs or everything I can see; World, meta areas, categories, node type, year, created and updated date ranges, and status (live on a domain, SEO page, published, private).
 - **Text search:** a whole word, or `*` for part of one (`puls*`), with "did you mean" for misspellings. Found nodes get a ring.
 - **Keep and share a view:** Garnet remembers where you were. Save views under a name, or copy a link that opens the same view for someone else.
 - **Cards:** show a crowded graph as cards in columns by month.

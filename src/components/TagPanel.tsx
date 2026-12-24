@@ -3,7 +3,9 @@ import { useState } from 'react'
 // Choose several meta areas. Nothing changes until Show is pressed.
 // The search box narrows the list (any part of the name, # and case ignored); ticks are kept
 // while searching, and the ones already chosen stay at the top so they can be unticked.
-export function TagPanel({ counts, chosen, onDone, onCancel }: { counts: [string, number][]; chosen: string[]; onDone: (tags: string[]) => void; onCancel: () => void }) {
+// Also used for categories (title "Categories"): the same list, search and ticks.
+export function TagPanel({ counts, chosen, onDone, onCancel, title = 'Meta areas' }: { counts: [string, number][]; chosen: string[]; onDone: (tags: string[]) => void; onCancel: () => void; title?: string }) {
+  const noun = title.toLowerCase()
   const [sel, setSel] = useState(() => new Set(chosen))
   const [q, setQ] = useState('')
   const needle = q.replace(/#/g, '').trim().toUpperCase()
@@ -24,9 +26,9 @@ export function TagPanel({ counts, chosen, onDone, onCancel }: { counts: [string
     </label>
   )
   return (
-    <div className="panel" role="dialog" aria-label="Choose meta areas" onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+    <div className="panel" role="dialog" aria-label={`Choose ${noun}`} onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
       <div className="panelhead">
-        <strong>Meta areas</strong>
+        <strong>{title}</strong>
         <span>
           <button className="ghost" type="button" onClick={() => setSel(new Set())}>
             Clear
@@ -39,8 +41,8 @@ export function TagPanel({ counts, chosen, onDone, onCancel }: { counts: [string
       <div className="panelsearch">
         <input
           type="search"
-          placeholder="Search meta areas"
-          aria-label="Search meta areas"
+          placeholder={`Search ${noun}`}
+          aria-label={`Search ${noun}`}
           autoFocus
           autoComplete="off"
           autoCapitalize="none"
@@ -64,8 +66,8 @@ export function TagPanel({ counts, chosen, onDone, onCancel }: { counts: [string
       <div className="panellist">
         {needle && ticked.map(row)}
         {shown.map(row)}
-        {!counts.length && <p className="muted">No meta areas in these graphs.</p>}
-        {counts.length > 0 && needle && !shown.length && <p className="muted">No meta area contains “{q.trim()}”.</p>}
+        {!counts.length && <p className="muted">No {noun} in these graphs.</p>}
+        {counts.length > 0 && needle && !shown.length && <p className="muted">No {title === 'Meta areas' ? 'meta area' : noun.replace(/ies$/, 'y')} contains “{q.trim()}”.</p>}
       </div>
     </div>
   )

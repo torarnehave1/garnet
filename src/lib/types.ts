@@ -5,6 +5,9 @@ export interface Row {
   n: number
   status: string
   tags: string[]
+  // The graph's categories (metadata.category, "#A #B C"), split like meta areas.
+  // Absent in a copy saved by an older Garnet, and empty until graph_index returns category.
+  category?: string[]
   live: string
   created: string
   updated: string
@@ -68,6 +71,7 @@ export interface KgGraph {
 
 export interface Filters {
   tags: string[]
+  cats: string[] // chosen categories; a graph is kept when it has any one of them
   type: string
   find: string
   only: boolean
