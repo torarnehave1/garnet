@@ -11,6 +11,8 @@ interface IndexRow {
   graphId: string
   title?: string
   metaArea?: string | null
+  // The graph's categories, "#A #Category With Spaces" (graph_index). Absent from an older server.
+  category?: string | null
   publicationState?: string
   nodeCount?: number
   // The graph's version number (graph_index, dev-worker e62f20a). Absent from an older server.
@@ -45,6 +47,8 @@ function toRow(g: IndexRow): Row {
     n: g.nodeCount || 0,
     status: g.publicationState || 'private',
     tags: parseTags(g.metaArea),
+    // Split on #, not on spaces, so "#Bioenergetic Analysis" stays one category. Upper case, as meta areas.
+    category: parseTags(typeof g.category === 'string' ? g.category : ''),
     live: (g.publishedDomains || []).join(', '),
     created: g.createdAt || '',
     updated: g.updatedAt || '',

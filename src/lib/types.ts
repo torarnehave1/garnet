@@ -5,6 +5,9 @@ export interface Row {
   n: number
   status: string
   tags: string[]
+  // The graph's categories (metadata.category, "#A #B C"), split like meta areas.
+  // Absent in a copy saved by an older Garnet, and empty until graph_index returns category.
+  category?: string[]
   live: string
   created: string
   updated: string
@@ -42,6 +45,10 @@ export interface KgNode {
   info?: string
   // A media node's address (a youtube-video node: the video).
   path?: string | null
+  // An instagram-post node's sources; bibl[0] is read when path holds no Instagram address.
+  bibl?: unknown
+  // An instagram-post node's embed height, e.g. "640" (or "100%", which means the default).
+  imageHeight?: string | number | null
   metadata?: Record<string, unknown> & { status?: unknown }
   // When the node's content last changed, as the index gives it (the node's metadata.updatedAt).
   updatedAt?: string | null
@@ -64,6 +71,7 @@ export interface KgGraph {
 
 export interface Filters {
   tags: string[]
+  cats: string[] // chosen categories; a graph is kept when it has any one of them
   type: string
   find: string
   only: boolean

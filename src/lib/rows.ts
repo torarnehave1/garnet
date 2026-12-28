@@ -92,6 +92,13 @@ export function tagCounts(rows: Row[]): [string, number][] {
   return Array.from(count.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
+// The categories in use, most used first, as tagCounts does for meta areas.
+export function categoryCounts(rows: Row[]): [string, number][] {
+  const count = new Map<string, number>()
+  rows.forEach((r) => (r.category || []).forEach((c) => count.set(c, (count.get(c) || 0) + 1)))
+  return Array.from(count.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
 export function yearOptions(rows: Row[]): Option[] {
   const count = new Map<number, number>()
   rows.forEach((r) => {
@@ -134,6 +141,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
   // One exact graph, chosen from its context menu: that graph alone, whatever the other filters say.
   if (f.graph) return rows.filter((r) => r.id === f.graph)
   const tags = new Set(f.tags)
+  const cats = new Set(f.cats || [])
   return worldRows(rows, f.world).filter((r) => {
     if (f.year !== '*' && String(yearOf(r)) !== f.year) return false
     if (f.since !== '*' && yearOf(r) < +f.since) return false
@@ -150,6 +158,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
       if (f.updTo && u > dayStart(f.updTo) + 86400000 - 1) return false
     }
     if (tags.size && !r.tags.some((x) => tags.has(x))) return false
+    if (cats.size && !(r.category || []).some((x) => cats.has(x))) return false
     if (f.type !== '*' && (r.types || []).indexOf(f.type) < 0) return false
     if (f.pub === 'live' && !r.live) return false
     if (f.pub === 'seo' && (r.status !== 'published' || !r.seoSlug)) return false
@@ -159,7 +168,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
   })
 }
 
-export const DEFAULT_FILTERS: Filters = { tags: [], type: '*', find: '', only: true, pub: '*', year: '*', since: '*', world: '*', dateFrom: '', dateTo: '', updFrom: '', updTo: '', graph: '' }
+export const DEFAULT_FILTERS: Filters = { tags: [], cats: [], type: '*', find: '', only: true, pub: '*', year: '*', since: '*', world: '*', dateFrom: '', dateTo: '', updFrom: '', updTo: '', graph: '' }
 
 // A day as the date filter reads it: from midnight UTC, the way the server's graph_index reads a bare date.
 export const dayStart = (d: string) => Date.parse(d + 'T00:00:00Z')

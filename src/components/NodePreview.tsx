@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadGraph } from '../api/kg'
 import { EditorLink, useEditorBase } from '../lib/editorLink'
-import { albumVideoUrl, audioUrl, courseVideoUrl, textHtml, youtubeId } from '../lib/graphRules'
+import { albumVideoUrl, audioUrl, courseVideoUrl, instagramHeight, instagramPost, textHtml, youtubeId } from '../lib/graphRules'
 import type { KgNode, User } from '../lib/types'
 import { loadApprovedTypes, RegisteredTypeNode } from '../lib/vegvisrNode'
 
@@ -57,6 +57,10 @@ export default function NodePreview({ user, graphId, nodeId, world, title, type,
         : null
   // Nor has an audio node: the panel plays the sound file, as Knowledge Editor does.
   const sound = node && type === 'audio' ? audioUrl(node) : null
+  // Nor an instagram-post node: the panel shows the Instagram embed itself. A registered renderer
+  // runs without network access, so it could not load Instagram's iframe.
+  const instagram = !!node && type === 'instagram-post'
+  const ig = instagram && node ? instagramPost(node) : null
 
   return (
     <aside className={'preview' + (full ? ' full' : '')} aria-label={'Node ' + title}>
@@ -69,7 +73,7 @@ export default function NodePreview({ user, graphId, nodeId, world, title, type,
       <div className="previewBody">
         {error && <p className="previewNote">{error}</p>}
         {!error && !node && <p className="previewNote">Loading the node…</p>}
-        {node && rendered && <RegisteredTypeNode node={node} world={world || null} />}
+        {node && rendered && !instagram && <RegisteredTypeNode node={node} world={world || null} />}
         {node && rendered === false && video && (
           <>
             {/* The video itself, played here. youtube-nocookie: no cookie is set before play. */}
@@ -101,7 +105,33 @@ export default function NodePreview({ user, graphId, nodeId, world, title, type,
             <div className="cardBody" dangerouslySetInnerHTML={{ __html: textHtml(node) }} />
           </>
         )}
-        {node && rendered === false && !video && !file && !sound && (
+        {instagram && (
+          <>
+            {/* The post itself, embedded here from its canonical /embed/ address. */}
+            {ig ? (
+              <>
+                <div className="previewInstagram">
+                  <iframe
+                    src={ig.embedUrl}
+                    title={title}
+                    height={instagramHeight(node)}
+                    allow="encrypted-media; picture-in-picture; web-share"
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+                <a className="previewInstagramLink" href={ig.permalink} target="_blank" rel="noopener noreferrer">
+                  View on Instagram ↗
+                </a>
+              </>
+            ) : (
+              <p className="previewNote">{node.path ? 'Not a valid Instagram URL.' : 'No Instagram URL set.'}</p>
+            )}
+            <div className="cardBody" dangerouslySetInnerHTML={{ __html: textHtml(node) }} />
+          </>
+        )}
+        {node && rendered === false && !video && !file && !sound && !instagram && (
           <>
             <p className="previewNote">The node type {type} has no approved view to draw it with, so the node’s text is shown.</p>
             {/* textHtml escapes everything it takes from the graph before adding its own tags. */}

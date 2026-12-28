@@ -49,6 +49,7 @@ import {
   sinceOptions,
   stamp,
   tagCounts,
+  categoryCounts,
   withTag,
   typeList,
   worldOptions,
@@ -169,6 +170,8 @@ function reconcile(f: Filters, rows: Row[], worlds: string[]): Filters {
   const wr = worldRows(rows, out.world)
   const tags = new Set(wr.flatMap((r) => r.tags))
   out.tags = out.tags.filter((t) => tags.has(t))
+  const cats = new Set(wr.flatMap((r) => r.category || []))
+  out.cats = (out.cats || []).filter((c) => cats.has(c))
   if (out.type !== '*' && !wr.some((r) => r.types.includes(out.type))) out.type = '*'
   const years = new Set(wr.map(yearOf).filter(Boolean).map(String))
   if (out.year !== '*' && !years.has(out.year)) out.year = '*'
@@ -288,6 +291,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [speed, setSpeed] = useState('8')
   const [from, setFrom] = useState('0')
   const [tagOpen, setTagOpen] = useState(false)
+  const [catOpen, setCatOpen] = useState(false)
   const [menu, setMenu] = useState<{ g: GraphItem; node: NodeItem | null; x: number; y: number } | null>(null)
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -378,7 +382,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   }
   // The search field is offered once meta areas are chosen (architect 2026-11-18): it searches the
   // graphs on the map, and with nothing chosen that is the whole collection.
-  const canSearch = eff.tags.length > 0
+  const canSearch = eff.tags.length > 0 || (eff.cats || []).length > 0
   useEffect(() => {
     if (!canSearch && searchQ) setSearchQ('')
   }, [canSearch, searchQ])
@@ -492,7 +496,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   }, [engine, speed])
   const pulse = usePulse(engine, user, shownNow, pulseMode)
   // Nodes are drawn only with a meta area or a node type chosen; only then can a node pulse.
-  const nodePulse = useNodePulse(engine, user, shownNow, eff.updFrom, eff.updTo, pulseOn && !!(eff.tags.length || eff.type !== '*'))
+  const nodePulse = useNodePulse(engine, user, shownNow, eff.updFrom, eff.updTo, pulseOn && !!(eff.tags.length || (eff.cats || []).length || eff.type !== '*'))
 
   /* ---------- reading the graphs ---------- */
   const loadToken = useRef(0)
@@ -572,7 +576,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     setTypeCount(null)
     const shown = shownFor(rows, f)
     engine.build(shown, null, f.type, f.only, !loaded)
-    const wantNodes = !!(shown.length && (f.tags.length || ty || f.graph))
+    const wantNodes = !!(shown.length && (f.tags.length || (f.cats || []).length || ty || f.graph))
     placeRestore(engine, restoreWant, shown, !wantNodes)
     if (!shown.length) return
     // Back to the remembered place, or keep the picture where it is, or frame the result.
@@ -585,7 +589,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       if (!(keepView && engine.viewSet)) engine.fitView()
     }
     settle()
-    if (!f.tags.length && !ty && !f.graph) return
+    if (!f.tags.length && !(f.cats || []).length && !ty && !f.graph) return
     // Virtual World members hold no nodes on the server: nothing to ask for.
     if (shown.every((r) => r.virtual)) return
     // One request per chosen meta area (a graph under two of them is fetched twice). With only a
@@ -847,6 +851,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   }
   const scopedForTypes = useMemo(() => shownRows(rows, { ...eff, type: '*' }), [rows, eff])
   const scopedForTags = useMemo(() => shownRows(rows, { ...eff, tags: [] }), [rows, eff])
+  const scopedForCats = useMemo(() => shownRows(rows, { ...eff, cats: [] }), [rows, eff])
   const scopedForYears = useMemo(() => shownRows(rows, { ...eff, year: '*', since: '*' }), [rows, eff])
   const types = useMemo(() => typeList(scopedForTypes, eff.find), [scopedForTypes, eff.find])
   // Typing narrows the list. When exactly one type is left, it is chosen.
@@ -886,6 +891,9 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     return opts
   }, [scopedForYears, eff.since])
   const tagLabel = !eff.tags.length ? 'All' : eff.tags.length === 1 ? eff.tags[0] : eff.tags.length + ' chosen'
+  const cats = useMemo(() => categoryCounts(scopedForCats), [scopedForCats])
+  const chosenCats = eff.cats || []
+  const catLabel = !chosenCats.length ? 'All' : chosenCats.length === 1 ? chosenCats[0] : chosenCats.length + ' chosen'
 
   // "Play from": the first graph, or the first graph of each later year.
   const fromOptions: Option[] = useMemo(() => {
@@ -1258,6 +1266,19 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <NodePreview user={user} graphId={preview.graphId} nodeId={preview.nodeId} world={preview.world} title={preview.title} type={preview.type} full={preview.full} onClose={closePreview} />
         </Suspense>
       )}
+      {catOpen && (
+        <TagPanel
+          title="Categories"
+          counts={cats}
+          chosen={chosenCats}
+          onCancel={() => setCatOpen(false)}
+          onDone={(c) => {
+            setCatOpen(false)
+            setNote('')
+            changeFilters({ cats: c })
+          }}
+        />
+      )}
       {tagOpen && (
         <TagPanel
           counts={tags}
@@ -1380,9 +1401,11 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           sinceOptions={sinceOpts}
           typeOptions={typeOptions}
           tagLabel={tagLabel}
+          catLabel={catLabel}
           hasFilters={hasFilters}
           onResetFilters={onResetFilters}
           onTags={() => setTagOpen(true)}
+          onCats={() => setCatOpen(true)}
           onBulkTag={() => setBulkOpen(true)}
           presets={presets}
           activePresetId={activePresetId}
