@@ -137,6 +137,70 @@ export function viewLine(v: ViewState): string {
     .join(' · ')
 }
 
+/** Compact exact breakdown of the chosen graphs by Meta area, Category, and World so summary
+ *  questions over hundreds or thousands of graphs answer directly in one turn without paging
+ *  graph_index dozens of times (which overloads D1 and hits the 24-step cap). */
+function viewBreakdown(v: ViewState): string {
+  const rows =
+    v.kk > 0 && v.kk < v.shown.length
+      ? [...v.shown].sort((a, b) => when(a) - when(b)).slice(0, v.kk)
+      : v.shown
+  if (!rows.length) return ''
+
+  const shortTitle = (t: string) => (t.length > 48 ? t.slice(0, 47) + '…' : t)
+
+  const byTag = new Map<string, { n: number; samples: string[] }>()
+  const byCat = new Map<string, number>()
+  const byWorld = new Map<string, number>()
+
+  for (const r of rows) {
+    const tags = r.tags.length ? r.tags : ['(no meta area)']
+    for (const tag of tags) {
+      let e = byTag.get(tag)
+      if (!e) {
+        e = { n: 0, samples: [] }
+        byTag.set(tag, e)
+      }
+      e.n++
+      if (e.samples.length < 2 && r.title) e.samples.push(shortTitle(r.title))
+    }
+    for (const c of r.category || []) byCat.set(c, (byCat.get(c) || 0) + 1)
+    const w = r.world || SHARED
+    byWorld.set(w, (byWorld.get(w) || 0) + 1)
+  }
+
+  const parts: string[] = []
+  const sortedTags = [...byTag.entries()].sort((a, b) => b[1].n - a[1].n)
+  const tagLines: string[] = []
+  let tagChars = 0
+  for (const [tag, { n, samples }] of sortedTags) {
+    const line = `- ${tag}: ${n}${samples.length ? ` (e.g. ${samples.join('; ')})` : ''}`
+    if (tagLines.length >= 40 || tagChars + line.length > 3200) break
+    tagLines.push(line)
+    tagChars += line.length + 1
+  }
+  if (sortedTags.length > tagLines.length) {
+    tagLines.push(`- … and ${sortedTags.length - tagLines.length} more smaller meta areas`)
+  }
+  parts.push(`EXACT BREAKDOWN OF THE ${rows.length} CHOSEN GRAPHS (already counted from the map — use this directly for summaries/counts without paging graph_index):\nBy Meta area (${sortedTags.length} total):\n${tagLines.join('\n')}`)
+
+  if (byCat.size) {
+    const sortedCats = [...byCat.entries()].sort((a, b) => b[1] - a[1])
+    const shownCats = sortedCats.slice(0, 20).map(([c, n]) => `${c}: ${n}`)
+    if (sortedCats.length > 20) shownCats.push(`+${sortedCats.length - 20} more`)
+    parts.push(`By Category: ${shownCats.join(' · ')}`)
+  }
+
+  if (byWorld.size) {
+    const sortedWorlds = [...byWorld.entries()].sort((a, b) => b[1] - a[1])
+    const shownWorlds = sortedWorlds.slice(0, 15).map(([w, n]) => `${w}: ${n}`)
+    if (sortedWorlds.length > 15) shownWorlds.push(`+${sortedWorlds.length - 15} more`)
+    parts.push(`By World: ${shownWorlds.join(' · ')}`)
+  }
+
+  return parts.join('\n')
+}
+
 export function viewContext(v: ViewState): string {
   const { count, filters } = words(v)
   const f = v.filters
@@ -154,7 +218,8 @@ export function viewContext(v: ViewState): string {
     'Filters: ' + filters.join(' · '),
     `Chosen graphs: ${count}. Answer "how many" from this number, without a tool.`,
     `Clicked on the map: ${clicked}.`,
-    `To list or read the chosen graphs, call call_tool with name "graph_index" and exactly these arguments: ${JSON.stringify(indexArgs(v))}. Always add brief:true and limit:40 (a longer answer is cut off before you see it); page on with offset 40, 80, … one call at a time. Add order:"newest" when the question is about the newest or latest graphs. Report only rows you have actually read; never fill in titles or dates you have not seen.`,
+    viewBreakdown(v),
+    `For summaries or counts by meta area, category, or world across the chosen graphs, answer directly from the breakdown above without paging graph_index. Only call call_tool with name "graph_index" and arguments ${JSON.stringify(indexArgs(v))} when you need specific graph titles, IDs, or details for a narrow subset (filter by metaAreas/world/order:"newest" with brief:true and limit:40, and avoid paging through hundreds of rows). Report only rows you have actually read; never invent titles or dates.`,
     // graph_index has no filter for the update time (dev-worker mcp/index-filter.js), so the call above returns more than the chosen set.
     f.updFrom || f.updTo
       ? `The "Last updated between" filter is NOT part of those arguments: of the rows the call returns, keep only those whose updatedAt lies from ${f.updFrom || 'the beginning'} to ${f.updTo || 'now'} (whole days, UTC). If a row shows no updatedAt, say that you cannot tell for that row.`
