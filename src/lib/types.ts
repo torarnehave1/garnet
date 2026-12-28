@@ -78,6 +78,7 @@ export interface Filters {
   pub: string
   year: string
   since: string
+  createdBy: string // creator email/name (case-insensitive), '*' for anyone
   dateFrom: string // created on or after this day (YYYY-MM-DD, UTC), '' for no lower bound
   dateTo: string // created on or before this day, '' for no upper bound
   updFrom: string // last updated on or after this day (YYYY-MM-DD, UTC), '' for no lower bound

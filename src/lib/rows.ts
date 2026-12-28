@@ -114,6 +114,21 @@ export function sinceOptions(rows: Row[]): Option[] {
   return [{ value: '*', label: 'The beginning' }, ...ys.map((y) => ({ value: String(y), label: `From ${y}` }))]
 }
 
+// Creators in use, most graphs first (case-insensitive key, preserving first-seen label).
+export function createdByOptions(rows: Row[]): Option[] {
+  const count = new Map<string, { label: string; n: number }>()
+  rows.forEach((r) => {
+    const raw = (r.createdBy || '').trim()
+    if (!raw) return
+    const key = raw.toLowerCase()
+    const cur = count.get(key)
+    if (cur) cur.n++
+    else count.set(key, { label: raw, n: 1 })
+  })
+  const sorted = Array.from(count.entries()).sort((a, b) => b[1].n - a[1].n || a[1].label.localeCompare(b[1].label))
+  return [{ value: '*', label: 'Anyone' }, ...sorted.map(([k, v]) => ({ value: k, label: `${v.label} (${v.n})` }))]
+}
+
 // Node types, most used first. Text in the find box narrows it: types that start with the
 // text come first, then types that contain it.
 export function typeList(rows: Row[], find: string): { all: [string, number][]; names: string[] } {
@@ -143,6 +158,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
   const tags = new Set(f.tags)
   const cats = new Set(f.cats || [])
   return worldRows(rows, f.world).filter((r) => {
+    if (f.createdBy && f.createdBy !== '*' && (r.createdBy || '').trim().toLowerCase() !== f.createdBy.toLowerCase()) return false
     if (f.year !== '*' && String(yearOf(r)) !== f.year) return false
     if (f.since !== '*' && yearOf(r) < +f.since) return false
     if (f.dateFrom || f.dateTo) {
@@ -168,7 +184,7 @@ export function shownRows(rows: Row[], f: Filters): Row[] {
   })
 }
 
-export const DEFAULT_FILTERS: Filters = { tags: [], cats: [], type: '*', find: '', only: true, pub: '*', year: '*', since: '*', world: '*', dateFrom: '', dateTo: '', updFrom: '', updTo: '', graph: '' }
+export const DEFAULT_FILTERS: Filters = { tags: [], cats: [], type: '*', find: '', only: true, pub: '*', year: '*', since: '*', createdBy: '*', world: '*', dateFrom: '', dateTo: '', updFrom: '', updTo: '', graph: '' }
 
 // A day as the date filter reads it: from midnight UTC, the way the server's graph_index reads a bare date.
 export const dayStart = (d: string) => Date.parse(d + 'T00:00:00Z')

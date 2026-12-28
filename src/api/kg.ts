@@ -13,6 +13,8 @@ interface IndexRow {
   metaArea?: string | null
   // The graph's categories, "#A #Category With Spaces" (graph_index). Absent from an older server.
   category?: string | null
+  // Who created the graph (graph_index). Absent from an older server.
+  createdBy?: string | null
   publicationState?: string
   nodeCount?: number
   // The graph's version number (graph_index, dev-worker e62f20a). Absent from an older server.
@@ -57,7 +59,7 @@ function toRow(g: IndexRow): Row {
     image: g.image || '',
     header: g.headerImage || '',
     ...(g.seoSlug ? { seoSlug: g.seoSlug } : {}),
-    createdBy: '',
+    createdBy: typeof g.createdBy === 'string' ? g.createdBy.trim() : '',
     version: typeof g.version === 'number' && g.version > 0 ? g.version : null,
     ...(g.sharedVia ? { sharedVia: g.sharedVia, sharedMode: g.sharedMode === 'write' ? 'write' : 'read' } : {}),
     ...(g.sharedWith?.length ? { sharedWith: g.sharedWith } : {}),

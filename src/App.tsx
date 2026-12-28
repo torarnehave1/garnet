@@ -40,6 +40,7 @@ const NodePreview = lazy(() => import('./components/NodePreview'))
 import { Engine, type Focus, type GraphItem, type Item, type NodeItem, type Pair, type Snapshot } from './engine/Engine'
 import {
   DEFAULT_FILTERS,
+  createdByOptions,
   monthOf,
   normTag,
   PLATFORM_WORLD,
@@ -853,6 +854,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const scopedForTags = useMemo(() => shownRows(rows, { ...eff, tags: [] }), [rows, eff])
   const scopedForCats = useMemo(() => shownRows(rows, { ...eff, cats: [] }), [rows, eff])
   const scopedForYears = useMemo(() => shownRows(rows, { ...eff, year: '*', since: '*' }), [rows, eff])
+  const scopedForCreatedBy = useMemo(() => shownRows(rows, { ...eff, createdBy: '*' }), [rows, eff])
   const types = useMemo(() => typeList(scopedForTypes, eff.find), [scopedForTypes, eff.find])
   // Typing narrows the list. When exactly one type is left, it is chosen.
   function onFind(text: string) {
@@ -890,6 +892,13 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     }
     return opts
   }, [scopedForYears, eff.since])
+  const createdByOpts = useMemo(() => {
+    const opts = createdByOptions(scopedForCreatedBy)
+    if (eff.createdBy && eff.createdBy !== '*' && !opts.some((o) => o.value === eff.createdBy)) {
+      return [opts[0], { value: eff.createdBy, label: `${eff.createdBy} (0)` }, ...opts.slice(1)]
+    }
+    return opts
+  }, [scopedForCreatedBy, eff.createdBy])
   const tagLabel = !eff.tags.length ? 'All' : eff.tags.length === 1 ? eff.tags[0] : eff.tags.length + ' chosen'
   const cats = useMemo(() => categoryCounts(scopedForCats), [scopedForCats])
   const chosenCats = eff.cats || []
@@ -1399,6 +1408,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           worldOptions={worldOptions(rows, worlds)}
           yearOptions={yearOpts}
           sinceOptions={sinceOpts}
+          createdByOptions={createdByOpts}
           typeOptions={typeOptions}
           tagLabel={tagLabel}
           catLabel={catLabel}

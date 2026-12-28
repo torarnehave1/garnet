@@ -40,6 +40,7 @@ export interface DockProps {
   worldOptions: Option[]
   yearOptions: Option[]
   sinceOptions: Option[]
+  createdByOptions: Option[]
   typeOptions: Option[]
   tagLabel: string
   catLabel: string
@@ -112,6 +113,7 @@ export function Dock(p: DockProps) {
         </span>
         <Select id="since" label="Start year" value={f.since} options={p.sinceOptions} onChange={(v) => p.onFilter({ since: v })} />
         <Select id="year" label="Created in" value={f.year} options={p.yearOptions} onChange={(v) => p.onFilter({ year: v })} />
+        <Select id="createdBy" label="Created by" value={f.createdBy || '*'} options={p.createdByOptions} onChange={(v) => p.onFilter({ createdBy: v })} />
         <span className="daterange">
           <label htmlFor="dfrom">
             Created from{' '}

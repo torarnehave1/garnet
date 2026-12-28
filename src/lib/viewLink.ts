@@ -41,6 +41,7 @@ export function compactFilters(f: Filters): Partial<Filters> {
   if (f.pub !== DEFAULT_FILTERS.pub) out.pub = f.pub
   if (f.year !== DEFAULT_FILTERS.year) out.year = f.year
   if (f.since !== DEFAULT_FILTERS.since) out.since = f.since
+  if (f.createdBy && f.createdBy !== DEFAULT_FILTERS.createdBy) out.createdBy = f.createdBy
   if (f.dateFrom) out.dateFrom = f.dateFrom
   if (f.dateTo) out.dateTo = f.dateTo
   if (f.updFrom) out.updFrom = f.updFrom
@@ -56,7 +57,7 @@ export function readViewFromUrl(search = typeof window !== 'undefined' ? window.
 } | null {
   if (!search || search === '?') return null
   const p = new URLSearchParams(search)
-  const keys = ['world', 'tags', 'cats', 'type', 'only', 'pub', 'year', 'since', 'df', 'dt', 'uf', 'ut', 'graph', 'scope', 'focus']
+  const keys = ['world', 'tags', 'cats', 'type', 'only', 'pub', 'year', 'since', 'by', 'df', 'dt', 'uf', 'ut', 'graph', 'scope', 'focus']
   if (!keys.some((k) => p.has(k))) return null
   const f: Partial<Filters> = {}
   if (p.has('world')) f.world = p.get('world') || '*'
@@ -73,6 +74,7 @@ export function readViewFromUrl(search = typeof window !== 'undefined' ? window.
   if (p.has('pub')) f.pub = p.get('pub') || '*'
   if (p.has('year')) f.year = p.get('year') || '*'
   if (p.has('since')) f.since = p.get('since') || '*'
+  if (p.has('by')) f.createdBy = (p.get('by') || '*').trim().toLowerCase() || '*'
   if (p.has('df')) f.dateFrom = p.get('df') || ''
   if (p.has('dt')) f.dateTo = p.get('dt') || ''
   if (p.has('uf')) f.updFrom = p.get('uf') || ''
@@ -106,6 +108,7 @@ export function buildShareUrl(scope: Scope, f: Filters, focus: Focus | null): st
   if (f.pub !== DEFAULT_FILTERS.pub) p.set('pub', f.pub)
   if (f.year !== DEFAULT_FILTERS.year) p.set('year', f.year)
   if (f.since !== DEFAULT_FILTERS.since) p.set('since', f.since)
+  if (f.createdBy && f.createdBy !== DEFAULT_FILTERS.createdBy) p.set('by', f.createdBy)
   if (f.dateFrom) p.set('df', f.dateFrom)
   if (f.dateTo) p.set('dt', f.dateTo)
   if (f.updFrom) p.set('uf', f.updFrom)
