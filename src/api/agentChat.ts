@@ -41,12 +41,19 @@ export async function sendChat(
   onEvent: (e: ChatEvent) => void,
   signal: AbortSignal,
   resume?: { state: PausedState; decisions: Record<string, boolean> },
+  model?: string,
 ): Promise<void> {
   if (!user.token) throw new Error('Sign in to chat.')
   const r = await fetch(CHAT_URL, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + user.token, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify({ messages, graphId: graphId || undefined, view, ...(resume ? { resume } : {}) }),
+    body: JSON.stringify({
+      messages,
+      model: model && model !== 'auto' ? model : undefined,
+      graphId: graphId || undefined,
+      view,
+      ...(resume ? { resume } : {}),
+    }),
     signal,
   })
   if (r.status === 401) throw new Error('Your login is no longer valid. Sign in again.')

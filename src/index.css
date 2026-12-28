@@ -238,6 +238,9 @@ button.pick { min-width: 0; background: var(--bg); color: var(--ink); border: 1p
 .csteps .cnote { font-family: var(--body); font-style: italic; white-space: pre-wrap; margin: 2px 0; }
 .cerr { color: var(--danger); margin-top: 4px; white-space: pre-wrap; }
 .chatform { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.cmodel { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.cmodel label { flex: none; }
+.cmodel select { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 .chatform textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: vertical; min-height: 60px; }
 .chatform button { align-self: flex-end; }
 .chatactions { display: flex; gap: 6px; align-items: center; }

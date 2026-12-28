@@ -27,7 +27,15 @@ import {
   uploadImage,
   type Attachment,
 } from '../lib/attachments'
-import { chatModelName, DEFAULT_CHAT_MODEL } from '../lib/chatModels'
+import { loadAzureModels, type AzureChatModel } from '../api/azureModels'
+import {
+  CHAT_MODEL_GROUPS,
+  CHAT_MODELS,
+  chatModelName,
+  readChatModel,
+  saveChatModel,
+  setDynamicModels,
+} from '../lib/chatModels'
 import { chatMd, inlineMd } from '../lib/inlineMd'
 import { readLang } from '../lib/lang'
 import { canLive, startLive, type LiveSession } from '../lib/live'
@@ -118,12 +126,6 @@ function touchedGraphs(writeArgs: Record<string, unknown>[], answer: string): st
   return [...new Set(ids)].slice(0, 3)
 }
 
-// Garnet does not choose the model (architect's decision 2026-11-18): the chat always asks for
-// Opus 5.5 as the strongest it may use, and the server side picks Haiku 5.5 or Opus 5.5 for each
-// message. An earlier pick kept in
-// this browser ('garnet-chat-model-v1') is no longer read.
-const model = DEFAULT_CHAT_MODEL
-
 export function ChatPanel({
   user,
   hidden,
@@ -148,6 +150,8 @@ export function ChatPanel({
   shownCount: number
 }) {
   const context = `Sees the ${shownCount} graphs on the map` + (graph ? ` · selected: ${graph.title}` : '')
+  const [model, setModel] = useState(readChatModel)
+  const [azureModels, setAzureModels] = useState<AzureChatModel[]>([])
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -173,6 +177,30 @@ export function ChatPanel({
   const [liveView, setLiveView] = useState<{ final: string; interim: string } | null>(null)
   const [liveNote, setLiveNote] = useState('')
   const micLevel = useCallback(() => liveSession.current?.level() ?? recording.current?.level() ?? 0, [])
+
+  useEffect(() => {
+    if (hidden) return
+    let active = true
+    loadAzureModels(user)
+      .then((list) => {
+        if (!active) return
+        setAzureModels(list)
+        setDynamicModels(list.map((m) => ({ id: m.modelId, name: m.name })))
+        setModel((cur) => {
+          if (cur.startsWith('azure/') && !list.some((m) => m.modelId === cur)) {
+            saveChatModel('auto')
+            return 'auto'
+          }
+          return cur
+        })
+      })
+      .catch(() => {
+        /* keep previous list on transient error */
+      })
+    return () => {
+      active = false
+    }
+  }, [user, hidden])
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight })
@@ -506,6 +534,7 @@ export function ChatPanel({
         },
         ctl.signal,
         resume,
+        model,
       )
     } catch (err) {
       if (!ctl.signal.aborted)
@@ -682,6 +711,37 @@ export function ChatPanel({
           send()
         }}
       >
+        <div className="cmodel">
+          <label htmlFor="garnet-chat-model">Model</label>
+          <select
+            id="garnet-chat-model"
+            disabled={busy}
+            value={model}
+            onChange={(e) => {
+              setModel(e.target.value)
+              saveChatModel(e.target.value)
+            }}
+          >
+            {CHAT_MODEL_GROUPS.map((g) => (
+              <optgroup key={g} label={g}>
+                {CHAT_MODELS.filter((m) => m.group === g).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            {azureModels.length > 0 && (
+              <optgroup label="Azure Foundry">
+                {azureModels.map((m) => (
+                  <option key={m.modelId} value={m.modelId}>
+                    {m.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </div>
         <div className="cctx">{context}</div>
         {(pending.length > 0 || uploading > 0) && (
           <Chips
@@ -690,11 +750,13 @@ export function ChatPanel({
             onRemove={(i) => setPending((p) => p.filter((_, j) => j !== i))}
           />
         )}
-        {pending.some((f) => f.kind === 'pdf') && !isClaude(model) && (
-          <div className="muted cfilehint">
-            Only Claude models read a PDF; {chatModelName(model)} gets its name only.
-          </div>
-        )}
+        {pending.some((f) => f.kind === 'pdf') &&
+          !isClaude(model) &&
+          !azureModels.some((m) => m.modelId === model && m.apiFormat === 'anthropic') && (
+            <div className="muted cfilehint">
+              Only Claude models read a PDF; {chatModelName(model)} gets its name only.
+            </div>
+          )}
         {fileErr && <div className="cerr">{fileErr}</div>}
         {mic !== 'off' ? (
           <MicBar state={mic} lang={readLang()} text={liveView} note={liveNote} level={micLevel} onCancel={cancelMic} onAccept={() => void acceptMic()} />
