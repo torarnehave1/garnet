@@ -181,24 +181,30 @@ export function ChatPanel({
   useEffect(() => {
     if (hidden) return
     let active = true
-    loadAzureModels(user)
-      .then((list) => {
-        if (!active) return
-        setAzureModels(list)
-        setDynamicModels(list.map((m) => ({ id: m.modelId, name: m.name })))
-        setModel((cur) => {
-          if (cur.startsWith('azure/') && !list.some((m) => m.modelId === cur)) {
-            saveChatModel('auto')
-            return 'auto'
-          }
-          return cur
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    const fetchModels = (attempt: number) => {
+      loadAzureModels(user)
+        .then((list) => {
+          if (!active) return
+          setAzureModels(list)
+          setDynamicModels(list.map((m) => ({ id: m.modelId, name: m.name })))
+          setModel((cur) => {
+            if (cur.startsWith('azure/') && !list.some((m) => m.modelId === cur)) {
+              saveChatModel('auto')
+              return 'auto'
+            }
+            return cur
+          })
         })
-      })
-      .catch(() => {
-        /* keep previous list on transient error */
-      })
+        .catch(() => {
+          if (!active || attempt >= 2) return
+          retryTimer = setTimeout(() => fetchModels(attempt + 1), 2500)
+        })
+    }
+    fetchModels(0)
     return () => {
       active = false
+      if (retryTimer) clearTimeout(retryTimer)
     }
   }, [user, hidden])
 

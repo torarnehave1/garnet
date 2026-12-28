@@ -5,9 +5,13 @@ import { changesSince, PULSE_CAP, pulseSince, utcMs, type PulseMode } from './pu
 import type { Row, User } from './types'
 
 // Reading the version history is one request per graph, so it is done only for the graphs on the
-// map that were changed in the window, a few at a time, the most recently changed first.
-const AT_ONCE = 6
-const MOST = 300
+// map that were changed in the window, paced gently so vegvisr_org D1 never hits its 10-second
+// resource ceiling while the rest of Garnet (chat, history, models) is talking to it.
+const AT_ONCE = 2
+const MOST = 120
+const PACE_MS = 150
+const OVERLOAD_PAUSE_MS = 3000
+const MAX_OVERLOADS = 3
 
 export interface PulseSummary {
   changed: number // graphs on the map changed in the window
@@ -81,12 +85,24 @@ export function usePulse(engine: Engine | null, user: User, shown: Row[], mode: 
     void Promise.resolve().then(() => report(!todo.length))
     let next = 0
     let last = 0
+    let overloads = 0
+    let backoffUntil = 0
+    const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms))
     const worker = async () => {
       while (!stopped && next < todo.length) {
+        if (overloads >= MAX_OVERLOADS) {
+          failed += todo.length - next
+          next = todo.length
+          break
+        }
+        const wait = backoffUntil - Date.now()
+        if (wait > 0) await sleep(wait)
+        if (stopped || next >= todo.length) return
         const r = todo[next++]
         try {
           const h = await loadHistory(user, r.id, r.updated)
           if (stopped) return
+          overloads = 0
           const n = changesSince(h.stamps, since)
           counts.set(r.id, n)
           if (h.version != null) {
@@ -94,8 +110,13 @@ export function usePulse(engine: Engine | null, user: User, shown: Row[], mode: 
             knownV.current.set(r.id, { updated: r.updated, v: h.version })
           }
           if (n >= PULSE_CAP) capped++
-        } catch {
+        } catch (err) {
           failed++
+          const msg = err instanceof Error ? err.message : String(err)
+          if (/D1_ERROR|overloaded|429|503/i.test(msg)) {
+            overloads++
+            backoffUntil = Math.max(backoffUntil, Date.now() + OVERLOAD_PAUSE_MS)
+          }
         }
         read++
         // The map reads the counts every frame; the text is refreshed a few times a second.
@@ -104,6 +125,7 @@ export function usePulse(engine: Engine | null, user: User, shown: Row[], mode: 
           last = now
           report(false)
         }
+        if (!stopped && next < todo.length) await sleep(PACE_MS)
       }
     }
     Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, worker)).then(() => report(true))
