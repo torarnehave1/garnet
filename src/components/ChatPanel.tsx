@@ -77,7 +77,7 @@ interface Approval {
   asked: string
 }
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 
 // The whole chat as plain text, to paste somewhere else (architect 2026-11-21: "I must be able to
 // copy the whole chat as a log"). Questions with what the map showed, each answer's model, its steps
@@ -112,18 +112,31 @@ function callLine(c: PendingCall, title: (id: string) => string | null): { head:
   return { head, rest: rest === '{}' ? '' : rest.length > 400 ? rest.slice(0, 399) + '…' : rest }
 }
 
-// The graphs an answer worked on: graph ids in its write calls' arguments, then graph links in
-// its text (a new graph's id is often only in the "View" link the answer gives). At most three.
-function touchedGraphs(writeArgs: Record<string, unknown>[], answer: string): string[] {
-  const ids: string[] = []
+// Extract graph IDs referenced in an assistant message (from explicit write args, graphId= links, or bare UUIDs).
+function mentionedGraphs(answer: string, existing?: string[], writeArgs: Record<string, unknown>[] = []): string[] {
+  const ids: string[] = [...(existing || [])]
   for (const a of writeArgs)
     for (const k of ['graphId', 'graph_id', 'id']) {
       const v = a[k]
       if (typeof v === 'string' && new RegExp(`^${UUID.source}$`, 'i').test(v)) ids.push(v.toLowerCase())
     }
   for (const m of answer.matchAll(/graphId=([0-9a-f-]{36})/gi)) ids.push(m[1].toLowerCase())
-  if (!ids.length) for (const m of answer.matchAll(UUID)) ids.push(m[0].toLowerCase())
-  return [...new Set(ids)].slice(0, 3)
+  for (const m of answer.matchAll(UUID)) ids.push(m[0].toLowerCase())
+  return [...new Set(ids)]
+}
+
+// Pull the searched term from a search_text step summary (e.g. `15 graphs contain "Mentalization".`)
+// so "View ↗" can open /view?graphId=...&q=Mentalization with the term already highlighted.
+function searchTermFromSteps(steps?: Step[]): string {
+  if (!steps?.length) return ''
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const s = steps[i]
+    if (s.name === 'search_text' && s.ok && s.summary) {
+      const m = s.summary.match(/contain\s+"([^"]+)"/i)
+      if (m?.[1]) return m[1].trim()
+    }
+  }
+  return ''
 }
 
 export function ChatPanel({
@@ -135,6 +148,7 @@ export function ChatPanel({
   onWrote,
   onRestore,
   graphTitle,
+  graphWorld,
   onShowGraph,
   shownCount,
 }: {
@@ -146,6 +160,7 @@ export function ChatPanel({
   onWrote: () => void
   onRestore: (st: NonNullable<ViewNote['state']>) => void // set the map back to a question's view
   graphTitle: (id: string) => string | null // a graph's title when the map has it
+  graphWorld?: (id: string) => string | null // a graph's World domain ('' for platform) when the map has it
   onShowGraph: (id: string) => boolean // show and select a graph on the map; false when it is not there
   shownCount: number
 }) {
@@ -563,7 +578,7 @@ export function ChatPanel({
             return { ...m, text: lastNote, steps: steps.filter((_, j) => j !== at) }
           })
         }
-        const graphs = wrote ? touchedGraphs(writeArgs, answer) : []
+        const graphs = mentionedGraphs(answer, undefined, wrote ? writeArgs : [])
         if (graphs.length) patchLast((m) => ({ ...m, graphs }))
         if (answer.trim() && !ctl.signal.aborted)
           saving.current = keep(asked, answer.trim(), ran, ctx, graphs.length ? graphs : undefined)
@@ -701,7 +716,21 @@ export function ChatPanel({
               </div>
             )}
             {m.error && <div className="cerr">{m.error}</div>}
-            {m.graphs && m.graphs.length > 0 && <GraphButtons ids={m.graphs} title={graphTitle} show={onShowGraph} />}
+            {m.role === 'assistant' &&
+              (() => {
+                const ids = mentionedGraphs(m.text || '', m.graphs)
+                if (!ids.length) return null
+                const searchTerm = searchTermFromSteps(m.steps)
+                return (
+                  <GraphButtons
+                    ids={ids}
+                    title={graphTitle}
+                    world={graphWorld}
+                    show={onShowGraph}
+                    searchTerm={searchTerm}
+                  />
+                )
+              })()}
           </div>
         ))}
       </div>
@@ -914,33 +943,76 @@ function Chips({
   )
 }
 
-// Show on the map, for each graph an answer created or changed.
+const PLAIN_WORLD_HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
+
+function graphViewUrl(id: string, world?: string | null, searchTerm?: string): string {
+  const w = String(world || '').trim().toLowerCase()
+  const base = w && PLAIN_WORLD_HOST.test(w) ? `https://editor.${w}` : 'https://editor.vegvisr.org'
+  const q = searchTerm ? `&q=${encodeURIComponent(searchTerm)}` : ''
+  return `${base}/view?graphId=${encodeURIComponent(id)}${q}`
+}
+
+// Show on the map + Open view, for every graph referenced in a chat answer.
 function GraphButtons({
   ids,
   title,
+  world,
   show,
+  searchTerm,
 }: {
   ids: string[]
   title: (id: string) => string | null
+  world?: (id: string) => string | null
   show: (id: string) => boolean
+  searchTerm?: string
 }) {
   const [missing, setMissing] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const visibleIds = expanded ? ids : ids.slice(0, 5)
+  const remaining = ids.length - visibleIds.length
   return (
-    <div className="cgraphs">
-      {ids.map((id) => {
+    <div className="cgraphs" aria-label="Referenced graphs">
+      {visibleIds.map((id) => {
         const t = title(id)
+        const w = world ? world(id) : null
+        const label = t ? (t.length > 52 ? t.slice(0, 51) + '…' : t) : id.slice(0, 8) + '…'
+        const href = graphViewUrl(id, w, searchTerm)
         return (
-          <button
-            key={id}
-            type="button"
-            className="ghost"
-            title={t ? `Show “${t}” on the map and select it` : `Show graph ${id} on the map`}
-            onClick={() => setMissing(show(id) ? '' : id)}
-          >
-            Show {t ? `“${t.length > 40 ? t.slice(0, 39) + '…' : t}”` : 'the graph'} on the map
-          </button>
+          <div key={id} className="cgraph-row">
+            <span className="cgraph-title" title={t || id}>
+              {label}
+            </span>
+            <span className="cgraph-acts">
+              <button
+                type="button"
+                className="ghost"
+                title={t ? `Show “${t}” on the map and select it` : `Show graph ${id} on the map`}
+                onClick={() => setMissing(show(id) ? '' : id)}
+              >
+                Map
+              </button>
+              <a
+                className="ghost cgraph-view"
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={
+                  searchTerm
+                    ? `Open “${t || id}” in view and search for “${searchTerm}”`
+                    : `Open “${t || id}” in view`
+                }
+              >
+                View ↗
+              </a>
+            </span>
+          </div>
         )
       })}
+      {remaining > 0 && (
+        <button type="button" className="ghost cgraph-more" onClick={() => setExpanded(true)}>
+          Show {remaining} more graph{remaining === 1 ? '' : 's'}
+        </button>
+      )}
       {missing && <div className="muted">Not on the map yet: refresh, then try again.</div>}
     </div>
   )

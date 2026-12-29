@@ -1247,6 +1247,7 @@ function Garnet({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           }}
           onRestore={restoreView}
           graphTitle={(id) => rows.find((r) => r.id === id)?.title || null}
+          graphWorld={(id) => rows.find((r) => r.id === id)?.world || null}
           onShowGraph={showGraph}
           shownCount={snap.kk}
           onClose={() => setChat('closed')}

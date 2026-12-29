@@ -263,8 +263,12 @@ button.pick { min-width: 0; background: var(--bg); color: var(--ink); border: 1p
 .cmsg.user .cview { text-align: right; }
 .cmsg.user .cview pre { text-align: left; }
 .cviewgo { font-size: 11px; padding: 1px 8px; margin-top: 4px; }
-.cgraphs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; }
-.cgraphs .ghost { font-size: 12px; padding: 2px 10px; text-align: left; }
+.cgraphs { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 8px; }
+.cgraph-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: rgba(15, 23, 42, 0.55); }
+.cgraph-title { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.cgraph-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.cgraphs .ghost { font-size: 11px; padding: 2px 8px; text-align: center; text-decoration: none; display: inline-flex; align-items: center; line-height: 1.4; }
+.cgraph-more { align-self: flex-start; }
 .cmsg.user .cviewgo { display: block; margin-left: auto; }
 .cctx { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cpara { margin: 0 0 8px; }
